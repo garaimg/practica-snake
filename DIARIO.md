@@ -3,7 +3,7 @@
 Nombre: 
 Uso de asistentes de IA (para qué y en qué partes):
 - Claude Code (Anthropic): script `itera.sh` y plantillas de `DIARIO.md` e `INFORME.md`.
-- Por completar: quién implementó los TODO 1–7)
+- Por completar: quién implementó los TODO 1–7
 
 ## Reglas
 
