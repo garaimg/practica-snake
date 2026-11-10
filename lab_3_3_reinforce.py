@@ -79,13 +79,15 @@ class PolicyNet(nn.Module):
 
     def __init__(self, obs_dim: int, n_actions: int, hidden: int = 64):
         super().__init__()
-        # TODO 1: una MLP con 2 capas ocultas de `hidden` unidades y activación tanh,
-        #         y una capa de salida lineal con n_actions unidades.
-        raise NotImplementedError("TODO 1: define la red de política")
+        # MLP obs_dim -> hidden -> hidden -> n_actions, tanh en las capas ocultas.
+        self.net = nn.Sequential(
+            nn.Linear(obs_dim, hidden), nn.Tanh(),
+            nn.Linear(hidden, hidden), nn.Tanh(),
+            nn.Linear(hidden, n_actions),
+        )
 
     def forward(self, obs: torch.Tensor) -> torch.Tensor:
-        # TODO 1: devuelve los logits.
-        raise NotImplementedError("TODO 1: forward de la red de política")
+        return self.net(obs)                          # logits, sin softmax (Categorical la aplica)
 
     def distribution(self, obs: torch.Tensor) -> torch.distributions.Categorical:
         """Distribución sobre acciones. Ya está hecha: usadla en collect_episode."""
@@ -101,8 +103,12 @@ def reward_to_go(rewards: list[float], gamma: float) -> torch.Tensor:
     Ejemplo: reward_to_go([1, 1, 1], 0.5) -> tensor([1.75, 1.50, 1.00])
     Pista: se calcula en una sola pasada recorriendo el episodio hacia atrás.
     """
-    # TODO 2
-    raise NotImplementedError("TODO 2: reward_to_go")
+    g = torch.zeros(len(rewards), dtype=torch.float32)
+    running = 0.0
+    for t in reversed(range(len(rewards))):           # Gₜ = Rₜ₊₁ + γ Gₜ₊₁
+        running = float(rewards[t]) + gamma * running
+        g[t] = running
+    return g
 
 
 # =========================================================================== TODO 3
@@ -125,8 +131,28 @@ def collect_episode(env: gym.Env, policy: PolicyNet, seed: int | None = None) ->
         terminated (choque) y por truncated (demasiados pasos sin comer)? ¿Afecta a
         REINFORCE? ¿Y al baseline?
     """
-    # TODO 3
-    raise NotImplementedError("TODO 3: collect_episode")
+    obs_list, actions, log_probs, rewards = [], [], [], []
+    obs, info = env.reset(seed=seed)
+    done = False
+    while not done:
+        obs_t = torch.as_tensor(np.asarray(obs, dtype=np.float32).reshape(-1))
+        dist = policy.distribution(obs_t)
+        action = dist.sample()
+        obs_list.append(obs_t)
+        actions.append(action)
+        log_probs.append(dist.log_prob(action))       # conserva el grafo: hace falta para ∇θ
+        obs, reward, terminated, truncated, info = env.step(int(action.item()))
+        rewards.append(float(reward))
+        done = terminated or truncated
+    return {
+        "obs": torch.stack(obs_list),
+        "actions": torch.stack(actions).long(),
+        "log_probs": torch.stack(log_probs),
+        "rewards": rewards,
+        "return": float(sum(rewards)),
+        "length": len(rewards),
+        "score": int(info.get("score", 0)),
+    }
 
 
 # =========================================================================== TODO 5 (red)
@@ -163,8 +189,18 @@ def policy_loss(episodes: list[dict], gamma: float, value_net: ValueNet | None =
       - loss_v = error cuadrático medio entre v̂(Sₜ) y Gₜ.
       - Decidid y justificad en el informe si normalizáis G, Â o ninguno.
     """
-    # TODO 4 / TODO 5
-    raise NotImplementedError("TODO 4: policy_loss")
+    log_probs = torch.cat([ep["log_probs"] for ep in episodes])
+    returns = torch.cat([reward_to_go(ep["rewards"], gamma) for ep in episodes])
+
+    if value_net is not None:
+        raise NotImplementedError("TODO 5: pérdida con baseline")
+
+    # Vanilla: el peso de cada log π es Gₜ. Normalizar G en el lote equivale a usar
+    # su media como baseline constante y fija la escala del gradiente.
+    if normalize and returns.numel() > 1:
+        returns = (returns - returns.mean()) / (returns.std() + 1e-8)
+    loss_pi = -(log_probs * returns).mean()
+    return loss_pi, None
 
 
 # =========================================================================== (hecho)

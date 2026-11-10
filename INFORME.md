@@ -1,6 +1,7 @@
 # Mejorar un agente de REINFORCE en el Snake
 
-Nombre · Máster en Computación y Sistemas Inteligentes · Universidad de Deusto
+## Integrantes del grupo: Xabat Maortua, Garai Martínez de Santos, Mikel Hernández y Markel Crespo <br> 
+· Máster en Computación y Sistemas Inteligentes · Universidad de Deusto
 (Máximo 4 páginas. Exportad a PDF como `INFORME.pdf`; los números salen de `tabla_diario.md`.)
 
 ## 1. Implementación (TODO 1–5) y decisiones

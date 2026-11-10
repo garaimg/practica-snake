@@ -1,9 +1,8 @@
 # Diario de iteraciones · REINFORCE en el Snake
 
-Nombre: 
+## Integrantes del grupo: Xabat Maortua, Garai Martínez de Santos, Mikel Hernández y Markel Crespo <br> 
 Uso de asistentes de IA (para qué y en qué partes):
-- Claude Code (Anthropic): script `itera.sh` y plantillas de `DIARIO.md` e `INFORME.md`.
-- Por completar: quién implementó los TODO 1–7
+- Claude Code (Anthropic): script `itera.sh` y plantillas de `DIARIO.md` e `INFORME.md`. Además, se ha utilizado como asistente de ayuda para completar el código.
 
 ## Reglas
 
