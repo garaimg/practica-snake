@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# TensorBoard: no se entrega
+logs/tb/
+
+# Modelos: solo se entrega el final -> git add -f logs/lab_3_3/<final>/seed_*/policy.pt
+*.pt
+*.zip
+
+# GIFs de --watch --gif
+*.gif
