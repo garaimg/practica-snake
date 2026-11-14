@@ -57,7 +57,7 @@ class SnakeObservation(gym.ObservationWrapper):
     Ablación (diario): quitar un nombre de FEATURES cambia la observación y su tamaño.
     """
 
-    FEATURES = ("peligro", "manzana", "direccion", "espacio", "longitud", "hambre")
+    FEATURES = ("peligro", "manzana", "direccion", "longitud", "hambre")  # it03: sin "espacio"
     SIZES = {"peligro": 4, "manzana": 4, "direccion": 4, "espacio": 4, "longitud": 1, "hambre": 1}
 
     def __init__(self, env: gym.Env):

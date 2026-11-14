@@ -83,21 +83,29 @@ Acertamos la causa de fin (de «cuerpo» a «pared») pero fallamos por mucho la
 
 **Resultado.**
 
-**Decisión.**
+| Iteración | Algoritmo | Obs | Recompensa | Semillas | Pasos | Manzanas | IC 95 % | IQM | Pared | Cuerpo | Hambre |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| it02_custom | REINFORCE | custom | sparse | 2 | 100.188 | 10,67 | [3,83, 17,50] | 10,67 | 3 % | 78 % | 19 % |
+
+Curvas (manzanas): semilla 0: 0 → 1,0 → **19,05** → 16,45 → 17,00 (despega entre 25 k y 50 k pasos y se estanca); semilla 1: 0,05 → 0,40 → 1,00 → 1,75 → **8,75** (despega tarde y sigue subiendo al final). Con 50 partidas de la política final: semilla 0, 15,9 manzanas (máximo 32), 98 % «cuerpo» con longitud media 19 al morir y el 95 % de los pasos acercan a la manzana; semilla 1, 8,3 manzanas (máximo 19), 100 % «cuerpo» con longitud 11 y el 84 % de los pasos acercan.
+
+Superamos la predicción (10,7 frente a 4–8): pasar de 0,17 a 10,7 manzanas cambiando solo la observación confirma que el límite de it01 era lo que el agente podía ver. La «pared» casi desaparece (3 %) y la causa de fin dominante es el «cuerpo», como esperábamos. El 19 % de «hambre» de la tabla viene de las evaluaciones intermedias de la semilla 1 (todavía aprendiendo); las políticas finales ya casi no mueren de hambre (2 % de partidas con bucles). Ojo con la varianza entre semillas: el IC [3,8, 17,5] es enorme con 2 semillas, y la semilla 1 aún no había convergido.
+
+**Decisión.** La observación propia es la base de aquí en adelante. Ahora la serpiente muere al encerrarse con su cuerpo; el único rasgo que ve el cuerpo más allá de la casilla vecina es «espacio» (casillas libres en línea recta). Es también el rasgo calculado que hemos declarado, así que la ablación más informativa es quitarlo (it03).
 
 ---
 
-## Iteración 3 · `it03_…`
+## Iteración 3 · `it03_sin_espacio`
 
-**Hipótesis.**
+**Hipótesis.** «Peligro» solo dice si la casilla vecina es mortal; «espacio» añade cuánto sitio libre hay en línea recta en cada dirección. Si el agente lo usa, debería servirle para no meterse en pasillos cortos cuando es largo, que es justo como muere en it02 (98–100 % «cuerpo», longitud 11–19). Quitándolo, esperamos que muera antes por «cuerpo». Pero es posible que con 100 000 pasos el agente aún no haya aprendido a usarlo y que la diferencia quede dentro del ruido entre semillas.
 
-**Cambio.** Quitar el rasgo «…» de `SnakeObservation.FEATURES` (el cambio de código queda en `obs_code` de `config.json`).
+**Cambio.** Quitar el rasgo «espacio» de `SnakeObservation.FEATURES` (observación de 18 → 14 valores; el cambio de código queda en `obs_code` de `config.json`). Todo lo demás igual que it02.
 
 ```
-./itera.sh it03_… --obs custom --reward sparse --seeds 0,1 --steps 100000
+./itera.sh it03_sin_espacio --obs custom --reward sparse --seeds 0,1 --steps 100000
 ```
 
-**Predicción.**
+**Predicción.** Manzanas ≈ 6–9 (algo por debajo de it02), muriendo aún más por «cuerpo» y a menor longitud. Con 2 semillas y un IC de ±7 en it02, no esperamos que la diferencia sea concluyente: si sale dentro del ruido, nos quedaremos con «espacio» por el argumento de diseño (es lo único que ve el cuerpo a distancia) y lo comprobaremos al final con 5 semillas solo si sobra presupuesto.
 
 **Resultado.**
 
