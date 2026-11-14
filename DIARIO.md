@@ -136,6 +136,33 @@ Fallamos la predicción: sin «espacio» no empeora, y hasta sale algo mejor (11
 
 **Resultado.**
 
+| Iteración | Algoritmo | Obs | Recompensa | Semillas | Pasos | Manzanas | IC 95 % | IQM | Pared | Cuerpo | Hambre |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| it02_custom | REINFORCE | custom | sparse | 2 | 100.188 | 10,67 | [3,83, 17,50] | 10,67 | 3 % | 78 % | 19 % |
+| it04_reward_custom | REINFORCE | custom | custom | 2 | 100.278 | 13,77 | [13,33, 14,20] | 13,77 | 0 % | 100 % | 0 % |
+
+Curvas (manzanas): semilla 0: 0 → **13,10** → 12,85 → 14,20 → 12,95; semilla 1: 0,05 → **15,30** → 12,50 → 14,65 → 15,45. Con 50 partidas de la política final: 15,2 y 13,8 manzanas (máximos 28 y 31), 100 % «cuerpo» con longitud 18,2 y 16,8 al morir, el **98–99 %** de los pasos acercan a la manzana.
+
+Acertamos la dirección, pero el efecto en el despegue fue mucho mayor de lo previsto: a 25 000 pasos las dos semillas ya están en 13–15 manzanas (predijimos > 3; en it02 tenían 1,0 y 0,4). El final (13,8) cae dentro del rango que predijimos (12–16), por encima de it02, y el IC se estrecha de ±7 a ±0,4: las dos semillas hacen lo mismo. La causa de fin sigue siendo 100 % «cuerpo», como esperábamos. Pero la curva **se aplana desde los 25 000 pasos**: el agente alcanza enseguida el techo de la estrategia «ir derecho a la manzana» (casi todos los pasos la acercan) y ahí se queda, encerrándose con su cuerpo al medir unas 17–18 casillas.
+
+**Decisión.** Nos quedamos con la recompensa por potencial: el despegue rápido y la poca varianza entre semillas valen la pena, y no cambia la política óptima. El límite ya no es aprender a comer, sino la estrategia voraz que lleva a encerrarse. Siguiente iteración obligatoria: el baseline sobre it04.
+
+---
+
+## Iteración 5 · `it05_baseline`
+
+**Hipótesis.** El baseline v̂(s) reduce la varianza del gradiente sin sesgarlo: cada acción se compara con lo que se esperaba en ese estado, no con la media del lote. Pero en it04 el problema ya no parece ser la varianza (las dos semillas coinciden y llegan al techo a los 25 000 pasos); el techo lo pone la estrategia voraz. Ahí el baseline poco puede hacer. Un posible efecto: v̂ puede aprender que los estados con poco espacio libre valen poco (antes de morir), y la ventaja negativa de entrar en ellos daría una señal más clara contra encerrarse. Sobre terminated/truncated: casi no hay muertes por hambre, así que el problema del objetivo no markoviano del crítico apenas debería notarse.
+
+**Cambio.** `--baseline` (red de valor v̂ con su propio Adam, `--lr-value` 1e-3; se normaliza la ventaja) respecto a it04. Todo lo demás igual.
+
+```
+./itera.sh it05_baseline --obs custom --reward custom --baseline --seeds 0,1 --steps 100000
+```
+
+**Predicción.** Manzanas ≈ 13–16, dentro del ruido de it04, con el mismo techo de «cuerpo» a longitud ≈ 18. Si hay alguna diferencia, será una curva algo más estable tras el despegue (it04 oscila entre 12,5 y 15,5), no un techo más alto.
+
+**Resultado.**
+
 **Decisión.**
 
 ---
