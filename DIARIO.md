@@ -21,25 +21,40 @@ Iteraciones obligatorias: (1) observación original; (2) al menos una observaci�
 - CartPole (`--env CartPole-v1 --seeds 0 --steps 50000`): sin baseline, retorno de evaluación 9 → 110 → 409 → **500** (30 k pasos) → 377; con baseline, 9 → 147 → 462 → 478 → 482 → 371. Los dos aprenden (máximo 500); la caída final es la inestabilidad típica de REINFORCE con `lr` fijo. El algoritmo funciona: si algo no aprende en el Snake, será el diseño.
 - Comprobación de la recompensa propia: tres vueltas a un cuadrado de 2×2 (12 pasos) suman +0,035 de shaping sin descontar (≈ 0; descontado telescopa exactamente). Con el «distance» del entorno también suma 0 sin descontar, pero con γ < 1 acercarse (+0,1) y luego alejarse (−0,99·0,1) da retorno descontado positivo: se puede explotar.
 
-## Plan orientativo (se reescribe según lo que salga)
+## Plan (reescrito con las iteraciones que se hicieron)
 
 | # | Tag | Cambio respecto a | Para qué |
 |---|---|---|---|
 | 1 | `it01_original` | — | Punto de partida obligatorio |
 | 2 | `it02_custom` | it01: `--obs custom` | Observación relativa a la cabeza (peligro, manzana, dirección, espacio, longitud, hambre) |
-| 3 | `it03_sin_<rasgo>` | it02: quitar un rasgo de `FEATURES` | Ablación: cuánto aporta el rasgo (elegid según las causas de fin de it02) |
-| 4 | `it04_…` | la mejor anterior: una variable | p. ej. `--reward custom` (shaping por potencial) si muere de hambre, o `--batch-episodes`/`--lr` si la curva es ruidosa |
-| 5 | `it05_baseline` | la mejor anterior: `--baseline` | Reducir varianza del gradiente |
-| 6 | `it06_…` | libre | Atacar la causa de fin dominante que quede |
-| 7 | `it07_final` | — | Confirmación: 5 semillas, 200 000 pasos, sin baseline |
+| 3 | `it03_sin_espacio` | it02: quitar «espacio» de `FEATURES` | Ablación del rasgo calculado, el único que ve el cuerpo a distancia (it02 muere por «cuerpo») |
+| 4 | `it04_reward_custom` | it02: `--reward custom` | Shaping por potencial para acelerar el despegue (en it02 una semilla tardó 75 000 pasos) |
+| 5 | `it05_baseline` | it04: `--baseline` | Reducir varianza del gradiente |
+| 6 | `it06_cola` | it04: añadir el rasgo «cola» | Atacar la causa de fin dominante («cuerpo» al medir ≈ 18) |
+| 7 | `it07_final` | it04: 5 semillas, 200 000 pasos | Confirmación del diseño final, sin baseline |
 | 8 | `it08_final_baseline` | it07: `--baseline` | Confirmación con baseline |
 | 9 | `it09_ref` | it07: A2C y PPO de SB3 | Referencia, mismo diseño y presupuesto |
 
 ## Tabla resumen
 
-Se regenera en `tabla_diario.md` en cada `./itera.sh`; pegad aquí la versión final:
+Se regenera en `tabla_diario.md` en cada `./itera.sh`; versión final:
 
-(pendiente)
+| Iteración | Algoritmo | Obs | Recompensa | Semillas | Pasos | Manzanas | IC 95 % | IQM | Pared | Cuerpo | Hambre | Cambia respecto a la anterior |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| it01_original | REINFORCE | original | sparse | 2 | 100.080 | 0,17 | [0,08, 0,25] | 0,17 | 100 % | 0 % | 0 % | punto de partida |
+| it02_custom | REINFORCE | custom | sparse | 2 | 100.188 | 10,67 | [3,83, 17,50] | 10,67 | 3 % | 78 % | 19 % | obs |
+| it03_sin_espacio | REINFORCE | custom | sparse | 2 | 100.068 | 11,66 | [8,72, 14,60] | 11,66 | 0 % | 100 % | 0 % | código de la observación |
+| it04_reward_custom | REINFORCE | custom | custom | 2 | 100.278 | 13,77 | [13,33, 14,20] | 13,77 | 0 % | 100 % | 0 % | recompensa, código de la observación |
+| it05_baseline | REINFORCE + baseline | custom | custom | 2 | 100.373 | 12,44 | [12,22, 12,67] | 12,44 | 0 % | 100 % | 0 % | baseline |
+| it06_cola | REINFORCE | custom | custom | 2 | 100.329 | 12,28 | [11,32, 13,23] | 12,28 | 1 % | 99 % | 0 % | baseline, código de la observación |
+| it07_final | REINFORCE | custom | custom | 5 | 200.098 | 13,98 | [12,33, 15,41] | 14,39 | 0 % | 100 % | 0 % | código de la observación, pasos |
+| it08_final_baseline | REINFORCE + baseline | custom | custom | 5 | 200.322 | 13,96 | [12,50, 15,64] | 13,59 | 0 % | 100 % | 0 % | baseline |
+| it09_ref_a2c | A2C | custom | custom | 5 | 200.000 | 20,30 | [18,87, 21,79] | 20,40 | 0 % | 100 % | 0 % | algoritmo |
+| it09_ref_ppo | PPO | custom | custom | 5 | 200.704 | 24,51 | [21,60, 26,71] | 25,45 | 0 % | 100 % | 0 % | algoritmo |
+
+Notas sobre la columna «Cambia» (compara con la fila anterior, no con la referencia de cada iteración): it04 se compara con it02 (solo cambia la recompensa; la observación se restauró tras la ablación de it03); it06 se compara con it04 (solo añade «cola»); it07 es it04 con 5 semillas y 200 000 pasos. Cada iteración cambia una sola cosa respecto a su referencia.
+
+Figuras: `figuras/exploracion.png` (it01–it06) y `figuras/resultados_finales.png` (it07–it09).
 
 ---
 
@@ -219,7 +234,15 @@ Las fichas de it07, it08 e it09 se escriben juntas, antes de lanzar ninguna de l
 
 **Resultado.**
 
-**Decisión.**
+| Iteración | Algoritmo | Obs | Recompensa | Semillas | Pasos | Manzanas | IC 95 % | IQM | Pared | Cuerpo | Hambre |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| it07_final | REINFORCE | custom | custom | 5 | 200.098 | 13,98 | [12,33, 15,41] | 14,39 | 0 % | 100 % | 0 % |
+
+Manzanas por semilla (media de las 3 últimas evaluaciones): 15,4 · 14,4 · 10,9 · 13,4 · 15,8. Curvas: todas las semillas están ya entre 9,3 y 13,5 a 50 000 pasos y terminan entre 12,0 y 16,8; la semilla 2 baja de 12,8 a 10,1 a mitad y se recupera solo en parte. Muere siempre por «cuerpo», con una longitud ≈ 17 (manzanas + 3).
+
+Acertamos las tres partes de la predicción: 14,0 manzanas (rango 13–16), un IC de anchura 3,1 y despegue antes de 50 000 pasos en todas las semillas. Doblar el presupuesto apenas mueve la meseta (13,8 en it04 con 100 000 pasos): desde los 25 000 pasos, REINFORCE solo oscila alrededor de 13–15.
+
+**Decisión.** Es nuestro resultado de REINFORCE con el diseño final. Su `policy.pt` (semillas 0–4) es el modelo que se entrega.
 
 ---
 
@@ -237,7 +260,16 @@ Las fichas de it07, it08 e it09 se escriben juntas, antes de lanzar ninguna de l
 
 **Resultado.**
 
-**Decisión.**
+| Iteración | Algoritmo | Obs | Recompensa | Semillas | Pasos | Manzanas | IC 95 % | IQM | Pared | Cuerpo | Hambre |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| it07_final | REINFORCE | custom | custom | 5 | 200.098 | 13,98 | [12,33, 15,41] | 14,39 | 0 % | 100 % | 0 % |
+| it08_final_baseline | REINFORCE + baseline | custom | custom | 5 | 200.322 | 13,96 | [12,50, 15,64] | 13,59 | 0 % | 100 % | 0 % |
+
+Manzanas por semilla: 13,8 · 12,7 · 11,8 · 14,4 · 17,2. Diferencia con it07 (con − sin baseline): **−0,02 manzanas, IC 95 % bootstrap [−2,1, +2,3]**. Curvas por semilla algo más regulares que en it07: tras el despegue, la variación media entre evaluaciones consecutivas es de 0,85 manzanas (it07: 1,14), aunque dos semillas de it08 también tienen caídas puntuales de más de 2 manzanas; la semilla 4 sigue subiendo hasta 18,4 al final.
+
+Acertamos que la diferencia no sería significativa (IC de la diferencia centrado en 0) y, en parte, que las curvas serían algo más estables (efecto pequeño); fallamos el «1 manzana por debajo» que habíamos extrapolado de it05: con 5 semillas, la diferencia de it04 frente a it05 (1,3 manzanas con 2 semillas) desaparece. Es un buen ejemplo de por qué no se concluye con 2 semillas.
+
+**Decisión.** Con este diseño, el baseline no mejora REINFORCE en manzanas: la recompensa por potencial ya da una señal densa y la normalización del lote ya actúa como baseline constante, de modo que la reducción de varianza que aporta v̂ no se traduce en un techo más alto. El límite lo pone la estrategia voraz, que ninguna de las dos versiones supera.
 
 ---
 
@@ -255,4 +287,14 @@ Las fichas de it07, it08 e it09 se escriben juntas, antes de lanzar ninguna de l
 
 **Resultado.**
 
-**Decisión.**
+| Iteración | Algoritmo | Obs | Recompensa | Semillas | Pasos | Manzanas | IC 95 % | IQM | Pared | Cuerpo | Hambre |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| it07_final | REINFORCE | custom | custom | 5 | 200.098 | 13,98 | [12,33, 15,41] | 14,39 | 0 % | 100 % | 0 % |
+| it09_ref_a2c | A2C | custom | custom | 5 | 200.000 | 20,30 | [18,87, 21,79] | 20,40 | 0 % | 100 % | 0 % |
+| it09_ref_ppo | PPO | custom | custom | 5 | 200.704 | 24,51 | [21,60, 26,71] | 25,45 | 0 % | 100 % | 0 % |
+
+Manzanas por semilla: A2C 22,3 · 18,7 · 18,0 · 21,9 · 20,5; PPO 25,3 · 27,0 · 18,9 · 27,2 · 24,0. Diferencias (IC 95 % bootstrap): PPO − REINFORCE **+10,5 [+7,3, +13,4]**; A2C − REINFORCE **+6,3 [+4,2, +8,6]**; PPO − A2C +4,2 [+1,0, +7,0]. Curvas (figura `figuras/resultados_finales.png`): PPO pasa de 17 manzanas a 25 000 pasos a 23 a 50 000 y se mantiene entre 23 y 25; A2C sube despacio pero sin parar (11 → 15 → 21 a 125 000 pasos) y luego se estabiliza en ≈ 20. Los dos mueren siempre por «cuerpo», pero mucho más largos: ≈ 27 casillas PPO y ≈ 23 A2C, frente a ≈ 17 REINFORCE.
+
+PPO cae dentro del rango que predijimos (24,5, rango 18–25) y muere a mayor longitud, como esperábamos. **A2C nos ha sorprendido**: predijimos 8–15 y por debajo de REINFORCE, y saca 20,3, con poca varianza entre semillas (IC de anchura 2,9). Esperábamos que actualizar cada 5 pasos con un solo entorno fuera demasiado ruidoso, pero con la señal densa del shaping y una observación compacta, el crítico con bootstrap aprende bien y la actualización frecuente gana. Las diferencias con REINFORCE son claras (IC lejos de 0).
+
+**Decisión.** Con el mismo diseño, presupuesto y semillas, los métodos actor-crítico con bootstrap rompen el techo de ≈ 17 casillas de REINFORCE. Los rasgos que en it03 e it06 no servían a REINFORCE («espacio», información del cuerpo) probablemente los aprovechan PPO y A2C: el crítico con bootstrap propaga el valor de no encerrarse varios pasos hacia atrás sin esperar al final de la partida. Lo comentamos en las conclusiones del informe.
