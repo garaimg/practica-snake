@@ -53,12 +53,14 @@ class SnakeObservation(gym.ObservationWrapper):
         espacio    (4)  casillas libres en línea recta hasta pared o cuerpo, / (n − 1)  [calculado]
         longitud   (1)  longitud de la serpiente / n²
         hambre     (1)  pasos desde la última manzana / límite de hambre
+        cola       (4)  1 si la punta de la cola está a la izquierda / derecha / abajo / arriba  [it06]
 
     Ablación (diario): quitar un nombre de FEATURES cambia la observación y su tamaño.
     """
 
-    FEATURES = ("peligro", "manzana", "direccion", "espacio", "longitud", "hambre")
-    SIZES = {"peligro": 4, "manzana": 4, "direccion": 4, "espacio": 4, "longitud": 1, "hambre": 1}
+    FEATURES = ("peligro", "manzana", "direccion", "espacio", "longitud", "hambre", "cola")
+    SIZES = {"peligro": 4, "manzana": 4, "direccion": 4, "espacio": 4, "longitud": 1, "hambre": 1,
+             "cola": 4}
 
     def __init__(self, env: gym.Env):
         super().__init__(env)
@@ -90,6 +92,10 @@ class SnakeObservation(gym.ObservationWrapper):
         feats["espacio"] = free
         feats["longitud"] = [len(u.snake) / (n * n)]
         feats["hambre"] = [u.steps_since_apple / u.max_hunger]
+        # La punta de la cola es la casilla que se libera en el siguiente paso: describe hacia
+        # dónde se abre el espacio cuando el cuerpo encierra a la cabeza.
+        tx, ty = u.snake[-1]
+        feats["cola"] = [float(tx < hx), float(tx > hx), float(ty > hy), float(ty < hy)]
 
         out = [v for f in self.FEATURES for v in feats[f]]
         return np.clip(np.array(out, dtype=np.float32), 0.0, 1.0)

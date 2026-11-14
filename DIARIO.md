@@ -163,6 +163,33 @@ Acertamos la dirección, pero el efecto en el despegue fue mucho mayor de lo pre
 
 **Resultado.**
 
+| Iteración | Algoritmo | Obs | Recompensa | Semillas | Pasos | Manzanas | IC 95 % | IQM | Pared | Cuerpo | Hambre |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| it04_reward_custom | REINFORCE | custom | custom | 2 | 100.278 | 13,77 | [13,33, 14,20] | 13,77 | 0 % | 100 % | 0 % |
+| it05_baseline | REINFORCE + baseline | custom | custom | 2 | 100.373 | 12,44 | [12,22, 12,67] | 12,44 | 0 % | 100 % | 0 % |
+
+Curvas (manzanas): semilla 0: 0 → 12,30 → 12,15 → 11,20 → 13,30; semilla 1: 0,05 → 12,55 → 12,75 → 12,20 → 13,05. Con 50 partidas de la política final: 13,5 y 13,4 manzanas (máximos 28 y 30), 100 % «cuerpo» con longitud 16,5 y 16,4 al morir, el 98–99 % de los pasos acercan a la manzana.
+
+La predicción acierta a medias: el techo es el mismo (despega igual de rápido, a 25 000 pasos ya está en 12,3–12,6, y muere igual, por «cuerpo», a longitud ≈ 16,5), y la curva es más estable (entre 11,2 y 13,3 frente a 12,5–15,5 de it04; las dos semillas casi idénticas). Pero queda algo por debajo del rango que predijimos (12,4 frente a 13–16) y de it04 (13,8). Los IC no se solapan, aunque con 2 semillas el bootstrap infravalora la incertidumbre; lo confirmaremos con 5 semillas en it07/it08. Una explicación posible: con el shaping la señal ya es densa y la normalización ya actúa como baseline constante, así que v̂ aporta poco en reducción de varianza y, mientras el crítico aprende, añade su propio ruido a la ventaja.
+
+**Decisión.** El baseline no sube el techo: lo que limita es la estrategia voraz, no la varianza del gradiente. it04 (sin baseline) sigue siendo la mejor configuración y es la base de it06. La comparación con y sin baseline se hará en serio con 5 semillas (it07 frente a it08).
+
+---
+
+## Iteración 6 · `it06_cola`
+
+**Hipótesis.** Desde it02 el agente muere siempre igual: va derecho a la manzana (98–99 % de los pasos la acercan) y, al medir unas 17–18 casillas, se mete en una zona cerrada por su propio cuerpo. Ni «peligro» (un paso) ni «espacio» (líneas rectas, que según it03 ni siquiera usa) le dicen **hacia dónde se va a abrir el hueco**. La casilla que se libera en cada paso es la punta de la cola: la estrategia clásica para sobrevivir es seguirla cuando no hay camino seguro a la manzana. Si la observación dice dónde está la cola respecto a la cabeza (4 valores, igual que «manzana»), el agente podría aprender a girar hacia ella cuando hay peligro. Es una descripción del estado (una posición), no una búsqueda ni una acción recomendada.
+
+**Cambio.** Añadir el rasgo «cola» (4 valores: la punta de la cola está a la izquierda / derecha / abajo / arriba de la cabeza) a `SnakeObservation.FEATURES`: de 18 a 22 valores. Respecto a it04, que es su referencia (recompensa por potencial, sin baseline); en `tabla_diario.md`, la columna «Cambia» comparará con it05 y mostrará también «baseline».
+
+```
+./itera.sh it06_cola --obs custom --reward custom --seeds 0,1 --steps 100000
+```
+
+**Predicción.** No muy optimista: it03 mostró que con 100 000 pasos el agente no aprovecha la información que no le hace falta para comer, y la señal para aprender a seguir la cola es débil (solo importa en las partidas largas, cerca del final). Manzanas ≈ 13–16, dentro del ruido de it04. Si funciona, lo veremos en la longitud al morir (> 18) más que en la media de manzanas. La causa de fin seguirá siendo «cuerpo» casi al 100 %.
+
+**Resultado.**
+
 **Decisión.**
 
 ---
