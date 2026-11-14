@@ -55,15 +55,23 @@ Se regenera en `tabla_diario.md` en cada `./itera.sh`; pegad aquí la versión f
 
 **Predicción** (antes de lanzar). Manzanas ≈ 1–2; la causa de fin pasará de «cuerpo» (aleatoria) a sobre todo «pared», porque el Δ empuja hacia la manzana pero no hay ningún rasgo que diga «delante hay un borde». Con 30 acciones de historial (35 entradas, casi todas ruido para decidir) esperamos una curva lenta y ruidosa.
 
-**Resultado.** (fila de `tabla_diario.md` + lo que se ve con `--watch`)
+**Resultado.**
 
-**Decisión.**
+| Iteración | Algoritmo | Obs | Recompensa | Semillas | Pasos | Manzanas | IC 95 % | IQM | Pared | Cuerpo | Hambre |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| it01_original | REINFORCE | original | sparse | 2 | 100.080 | 0,17 | [0,08, 0,25] | 0,17 | 100 % | 0 % | 0 % |
+
+Curvas de evaluación (manzanas): semilla 0: 0 → 0,05 → 0,05 → 0,05 → 0,15; semilla 1: 0 → 0 → 0,20 → 0,35 → 0,20. Jugando 50 partidas con la política final (en lugar de `--watch`): 0,12 y 0,22 manzanas (máximo 2), unos 28 pasos por partida, el **100 %** muere contra la pared con longitud ≈ 3, nunca hay bucles y solo el **46 %** de los pasos acerca a la manzana (lo mismo que moverse al azar).
+
+Acertamos la causa de fin (de «cuerpo» a «pared») pero fallamos por mucho las manzanas (0,17 frente a 1–2). Lo único que aprende es a **no girar hacia atrás** (0 % de «cuerpo», frente al 98 % de la aleatoria; la última acción está en el historial). No ha aprendido a seguir la manzana aunque el Δ está en la observación: con recompensa sparse, una manzana es un suceso rarísimo (≈ 0,02 por partida al principio) y casi todo el gradiente viene del −1 de morir, que no depende de dónde esté la manzana. Las paredes, inferibles solo con umbrales sobre x e y absolutas, no las aprende en 100 000 pasos.
+
+**Decisión.** El cuello de botella es la observación: el agente no puede saber de forma directa si el siguiente paso es mortal, ni hacia qué acción está la manzana. Pasamos a la observación propia (it02), manteniendo la recompensa sparse para que solo cambie una cosa.
 
 ---
 
 ## Iteración 2 · `it02_custom`
 
-**Hipótesis.**
+**Hipótesis.** it01 muere siempre contra la pared y no sigue la manzana. Si la observación dice directamente, para cada acción absoluta, si la casilla de destino es mortal («peligro») y si la manzana está en esa dirección («manzana»), la política solo tiene que aprender una relación casi lineal entre cada rasgo y su acción, en lugar de umbrales sobre coordenadas absolutas. Esperamos que deje de morir contra la pared y empiece a comer; al crecer, el límite pasará a ser su propio cuerpo, que solo ve a un paso (y en línea recta con «espacio»).
 
 **Cambio.** `--obs custom` (observación de `snake_design.py`, 18 valores en [0, 1]). Rasgos calculados declarados: «espacio» = casillas libres en línea recta en cada dirección (permitido por las reglas; no es búsqueda ni recomienda acciones).
 
@@ -71,7 +79,7 @@ Se regenera en `tabla_diario.md` en cada `./itera.sh`; pegad aquí la versión f
 ./itera.sh it02_custom --obs custom --reward sparse --seeds 0,1 --steps 100000
 ```
 
-**Predicción.**
+**Predicción.** Manzanas ≈ 4–8 (un salto de un orden de magnitud respecto a it01). La «pared» bajará por debajo del 30 % y la causa de fin dominante será «cuerpo» (encerrarse al crecer), con algo de «hambre» (bucles sin comer, porque la recompensa sparse no castiga deambular). Las partidas serán mucho más largas, así que con el mismo presupuesto habrá menos actualizaciones: la curva puede crecer despacio al final.
 
 **Resultado.**
 
