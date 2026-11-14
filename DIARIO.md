@@ -190,8 +190,69 @@ La predicción acierta a medias: el techo es el mismo (despega igual de rápido,
 
 **Resultado.**
 
+| Iteración | Algoritmo | Obs | Recompensa | Semillas | Pasos | Manzanas | IC 95 % | IQM | Pared | Cuerpo | Hambre |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| it04_reward_custom | REINFORCE | custom | custom | 2 | 100.278 | 13,77 | [13,33, 14,20] | 13,77 | 0 % | 100 % | 0 % |
+| it06_cola | REINFORCE | custom + «cola» | custom | 2 | 100.329 | 12,28 | [11,32, 13,23] | 12,28 | 1 % | 99 % | 0 % |
+
+Curvas (manzanas): semilla 0: 0 → **0,55** → 8,50 → 10,95 → 14,50 (aún subiendo); semilla 1: 0 → **2,40** → 12,55 → 13,95 → 13,20. Con 50 partidas de la política final: 14,9 y 14,1 manzanas (máximos 36 y 27), 96–100 % «cuerpo» con longitud **18,0 y 17,1** al morir (it04: 18,2 y 16,8), el 96–98 % de los pasos acercan a la manzana.
+
+Acertamos que la diferencia quedaría dentro del ruido (12,3 frente a 13,8, IC solapados con los de it02–it05), pero la señal que dijimos que buscaríamos no aparece: la longitud al morir es la misma que en it04 (≈ 17–18). El agente no aprende a seguir la cola: sigue yendo derecho a la manzana. Lo que sí cambia es el **despegue**: a 25 000 pasos tiene 0,55 y 2,40 manzanas, frente a 13–15 en it04 con la misma recompensa. Con 4 entradas más, que al principio no aportan nada para comer, la red tarda más en encontrar la relación «manzana → acción». Es lo mismo que intuimos en it03 al quitar «espacio» (despegue más temprano con menos entradas), ahora en sentido contrario.
+
+**Decisión.** Descartamos «cola» y volvemos a la observación de it04 (18 valores; `obs_code` 92d00a7e, idéntico). Conclusión de it03 e it06: con REINFORCE y este presupuesto, añadir información sobre el cuerpo no rompe el techo de ≈ 17–18 casillas, porque el agente no tiene incentivo para usarla hasta que es largo, y eso pasa en pocas partidas y al final. Sería un problema de crédito a largo plazo y de exploración, más que de lo que el agente ve. **Diseño final: observación de 18 valores + recompensa por potencial (it04).** Pasamos a confirmar con 5 semillas y 200 000 pasos.
+
+---
+
+Las fichas de it07, it08 e it09 se escriben juntas, antes de lanzar ninguna de las tres: son la confirmación del diseño final y no dependen unas de otras.
+
+## Iteración 7 · `it07_final`
+
+**Hipótesis.** El diseño de it04 aprende en menos de 25 000 pasos y luego se queda en una meseta de ≈ 13–15 manzanas, limitado por encerrarse con el cuerpo. Doblar el presupuesto no debería romper esa meseta, solo estabilizarla. Con 5 semillas tendremos un IC fiable (el de 2 semillas infravalora la incertidumbre).
+
+**Cambio.** Confirmación de it04: 5 semillas (0–4) y 200 000 pasos. Mismo diseño e hiperparámetros.
+
+```
+./itera.sh it07_final --obs custom --reward custom --seeds 0-4 --steps 200000
+```
+
+**Predicción.** Manzanas ≈ 13–16, con un IC 95 % de anchura ≈ 2–3 manzanas. Causa de fin ≈ 100 % «cuerpo». Todas las semillas despegarán antes de 50 000 pasos.
+
+**Resultado.**
+
 **Decisión.**
 
 ---
 
-(Copiar la ficha para cada iteración nueva.)
+## Iteración 8 · `it08_final_baseline`
+
+**Hipótesis.** En it05 el baseline no subió el techo y quedó algo por debajo (12,4 frente a 13,8), pero con 2 semillas. Con la recompensa por potencial la señal ya es densa y la normalización del lote ya resta un baseline constante, así que v̂ aporta poca reducción de varianza adicional; además, el crítico ve un objetivo no markoviano (la observación no permite distinguir del todo los estados cerca del límite de hambre, aunque casi no haya muertes por hambre).
+
+**Cambio.** it07 + `--baseline` (5 semillas, 200 000 pasos).
+
+```
+./itera.sh it08_final_baseline --obs custom --reward custom --baseline --seeds 0-4 --steps 200000
+```
+
+**Predicción.** Manzanas ≈ 12–15, en torno a 1 manzana por debajo de it07, con los IC solapados (diferencia no significativa con 5 semillas). Curvas algo más estables por semilla. Causa de fin ≈ 100 % «cuerpo».
+
+**Resultado.**
+
+**Decisión.**
+
+---
+
+## Iteración 9 · `it09_ref` (A2C y PPO)
+
+**Hipótesis.** A2C y PPO de SB3 (hiperparámetros por defecto, un solo entorno, mismo diseño, presupuesto y semillas) usan un crítico con bootstrap y GAE, y actualizan mucho más a menudo que REINFORCE, que espera a terminar 8 partidas. PPO, además, reutiliza cada lote durante varias épocas con un recorte que evita pasos demasiado grandes: debería ser más eficiente en muestras y quizá aprender a sobrevivir algo más. A2C con un solo entorno y 5 pasos por actualización suele ser muy ruidoso. Un detalle: SB3 sí distingue truncated de terminated (hace bootstrap con v̂ al morir de hambre), y REINFORCE no.
+
+**Cambio.** Algoritmo: A2C y PPO de SB3 con el diseño final (obs de 18 valores + recompensa por potencial), 5 semillas, 200 000 pasos.
+
+```
+./itera.sh it09_ref --sb3 --obs custom --reward custom --seeds 0-4 --steps 200000
+```
+
+**Predicción.** PPO ≈ 18–25 manzanas, por encima de REINFORCE, y muriendo a mayor longitud. A2C ≈ 8–15, con mucha varianza entre semillas, quizá por debajo de REINFORCE. Causa de fin dominante «cuerpo» en los dos.
+
+**Resultado.**
+
+**Decisión.**
