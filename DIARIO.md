@@ -109,6 +109,33 @@ Superamos la predicción (10,7 frente a 4–8): pasar de 0,17 a 10,7 manzanas ca
 
 **Resultado.**
 
+| Iteración | Algoritmo | Obs | Recompensa | Semillas | Pasos | Manzanas | IC 95 % | IQM | Pared | Cuerpo | Hambre |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| it02_custom | REINFORCE | custom | sparse | 2 | 100.188 | 10,67 | [3,83, 17,50] | 10,67 | 3 % | 78 % | 19 % |
+| it03_sin_espacio | REINFORCE | custom (sin «espacio») | sparse | 2 | 100.068 | 11,66 | [8,72, 14,60] | 11,66 | 0 % | 100 % | 0 % |
+
+Curvas (manzanas): semilla 0: 0 → 3,85 → 7,65 → 8,00 → 10,50; semilla 1: 0,15 → 2,65 → 14,70 → 14,30 → 14,80. Con 50 partidas de la política final: 14,5 y 15,9 manzanas (máximos 33 y 29), 100 % «cuerpo» con longitud 17,5 y 18,9 al morir, el 92–94 % de los pasos acercan a la manzana y no hay bucles.
+
+Fallamos la predicción: sin «espacio» no empeora, y hasta sale algo mejor (11,7 frente a 10,7), aunque dentro del ruido (los IC se solapan casi por completo). Muere igual que it02: siempre por «cuerpo» y a la misma longitud (≈ 18). Es decir, **con 100 000 pasos el agente no usa «espacio» para evitar encerrarse**: su estrategia es ir derecho a la manzana (> 90 % de los pasos la acercan) y eso basta hasta medir unas 18 casillas, con o sin ese rasgo. Además, las dos semillas despegan pronto (2,6–3,9 manzanas a 25 k pasos), mientras que en it02 la semilla 1 tardó mucho: con 4 entradas menos la red tiene menos que aprender, pero con 2 semillas no podemos separar eso de la suerte de la semilla.
+
+**Decisión.** Mantenemos «espacio», como dijimos en la predicción que haríamos si la diferencia quedaba dentro del ruido. Así no decidimos a posteriori con 2 semillas. Queda anotado como resultado: es un rasgo que el agente aún no aprovecha, y la limitación real (encerrarse con el cuerpo al crecer) no la resuelve la información en línea recta; lo retomamos en «Límites» del informe. Volvemos a la observación de it02 (`obs_code` 92d00a7e, idéntico) para la siguiente iteración.
+
+---
+
+## Iteración 4 · `it04_reward_custom`
+
+**Hipótesis.** En it02 e it03 el agente ya no muere de hambre en las políticas finales, así que no esperamos que el shaping arregle la causa de fin (el «cuerpo»). Donde sí puede ayudar es en el **despegue**: con recompensa sparse, al principio una manzana es un suceso rarísimo (0,02 por partida) y todo el gradiente viene del −1 de morir. Eso explica que la semilla 1 de it02 tardara 75 000 pasos en despegar. El shaping por potencial (Φ = −distancia/(2n), F = γΦ(s′) − Φ(s)) da señal en cada paso desde el principio, sin cambiar la política óptima ni poderse explotar dando vueltas (comprobado en «Comprobaciones previas»). Esperamos un despegue más temprano y regular entre semillas, con un rendimiento final parecido.
+
+**Cambio.** `--reward custom` (shaping por potencial de `snake_design.py`) respecto a it02: misma observación de 18 valores (se restaura «espacio»), mismos hiperparámetros. En `tabla_diario.md`, la columna «Cambia» comparará con la fila anterior (it03) y mostrará dos cosas (código de la observación y recompensa); respecto a it02, que es su referencia, solo cambia la recompensa.
+
+```
+./itera.sh it04_reward_custom --obs custom --reward custom --seeds 0,1 --steps 100000
+```
+
+**Predicción.** A 25 000 pasos las dos semillas tendrán ya más de 3 manzanas (en it02: 1,0 y 0,4). Al final, manzanas ≈ 12–16, por encima de it02 sobre todo porque la semilla lenta despegará antes, y con un IC más estrecho. La causa de fin seguirá siendo casi toda «cuerpo»: el shaping empuja a ir derecho a la manzana, que es precisamente lo que acaba encerrándolo.
+
+**Resultado.**
+
 **Decisión.**
 
 ---
