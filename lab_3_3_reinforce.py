@@ -161,12 +161,15 @@ class ValueNet(nn.Module):
 
     def __init__(self, obs_dim: int, hidden: int = 64):
         super().__init__()
-        # TODO 5: MLP con 2 capas ocultas (tanh) y una salida escalar.
-        raise NotImplementedError("TODO 5: define la red de valor")
+        # MLP obs_dim -> hidden -> hidden -> 1, tanh en las capas ocultas.
+        self.net = nn.Sequential(
+            nn.Linear(obs_dim, hidden), nn.Tanh(),
+            nn.Linear(hidden, hidden), nn.Tanh(),
+            nn.Linear(hidden, 1),
+        )
 
     def forward(self, obs: torch.Tensor) -> torch.Tensor:
-        # TODO 5: devuelve un tensor [B] (ojo con la última dimensión).
-        raise NotImplementedError("TODO 5: forward de la red de valor")
+        return self.net(obs).squeeze(-1)              # [B, 1] -> [B]  (o [1] -> [])
 
 
 # =========================================================================== TODO 4 y 5
@@ -193,7 +196,17 @@ def policy_loss(episodes: list[dict], gamma: float, value_net: ValueNet | None =
     returns = torch.cat([reward_to_go(ep["rewards"], gamma) for ep in episodes])
 
     if value_net is not None:
-        raise NotImplementedError("TODO 5: pérdida con baseline")
+        obs = torch.cat([ep["obs"] for ep in episodes])
+        values = value_net(obs)                       # v̂(Sₜ, w)
+        # Ventaja Âₜ = Gₜ − v̂(Sₜ). detach(): el baseline no recibe gradiente desde loss_pi.
+        adv = returns - values.detach()
+        # Se normaliza Â (no G): el crítico aprende G sin normalizar, un objetivo estable
+        # entre lotes, y la ventaja conserva el signo que aporta v̂.
+        if normalize and adv.numel() > 1:
+            adv = (adv - adv.mean()) / (adv.std() + 1e-8)
+        loss_pi = -(log_probs * adv).mean()
+        loss_v = ((values - returns) ** 2).mean()     # ECM entre v̂(Sₜ) y Gₜ
+        return loss_pi, loss_v
 
     # Vanilla: el peso de cada log π es Gₜ. Normalizar G en el lote equivale a usar
     # su media como baseline constante y fija la escala del gradiente.
