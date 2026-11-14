@@ -42,16 +42,57 @@ class SnakeObservation(gym.ObservationWrapper):
       - ¿Qué tamaño de observación es razonable para una red pequeña?
 
     Regla: describe el estado, no recomiendes acciones (ver la cabecera del fichero).
+
+    Todo es relativo a la cabeza y está en [0, 1]. Las cuatro direcciones siguen el orden
+    de las acciones absolutas (MOVES: izquierda, derecha, abajo, arriba), así cada rasgo
+    direccional queda alineado con la acción que lleva a esa casilla.
+
+        peligro    (4)  1 si la casilla vecina en esa dirección es pared o cuerpo (mortal)
+        manzana    (4)  1 si la manzana está a la izquierda / derecha / abajo / arriba
+        direccion  (4)  dirección actual en one-hot (la contraria a ella es mortal: el cuello)
+        espacio    (4)  casillas libres en línea recta hasta pared o cuerpo, / (n − 1)  [calculado]
+        longitud   (1)  longitud de la serpiente / n²
+        hambre     (1)  pasos desde la última manzana / límite de hambre
+
+    Ablación (diario): quitar un nombre de FEATURES cambia la observación y su tamaño.
     """
+
+    FEATURES = ("peligro", "manzana", "direccion", "espacio", "longitud", "hambre")
+    SIZES = {"peligro": 4, "manzana": 4, "direccion": 4, "espacio": 4, "longitud": 1, "hambre": 1}
 
     def __init__(self, env: gym.Env):
         super().__init__(env)
-        # TODO 6: definid self.observation_space (spaces.Box con low, high, shape y dtype=np.float32).
-        raise NotImplementedError("TODO 6: define el espacio de observación")
+        dim = sum(self.SIZES[f] for f in self.FEATURES)
+        self.observation_space = spaces.Box(0.0, 1.0, shape=(dim,), dtype=np.float32)
 
     def observation(self, obs: np.ndarray) -> np.ndarray:
-        # TODO 6: construid la observación a partir de self.env.unwrapped (ignorad `obs` si queréis).
-        raise NotImplementedError("TODO 6: construye la observación")
+        u = self.env.unwrapped
+        n = u.grid_size
+        hx, hy = u.snake[0]
+        ax, ay = u.apple
+        # Casillas que matan al entrar: el cuerpo salvo la punta de la cola, que avanza en
+        # ese mismo paso (el entorno hace pop() de la cola antes de comprobar el choque).
+        body = set(u.snake[:-1])
+
+        def blocked(x, y):
+            return not (0 <= x < n and 0 <= y < n) or (x, y) in body
+
+        feats = {}
+        feats["peligro"] = [float(blocked(hx + dx, hy + dy)) for dx, dy in MOVES.values()]
+        feats["manzana"] = [float(ax < hx), float(ax > hx), float(ay > hy), float(ay < hy)]
+        feats["direccion"] = [float(u.direction == a) for a in MOVES]
+        free = []
+        for dx, dy in MOVES.values():
+            k, x, y = 0, hx + dx, hy + dy
+            while not blocked(x, y):
+                k, x, y = k + 1, x + dx, y + dy
+            free.append(k / (n - 1))
+        feats["espacio"] = free
+        feats["longitud"] = [len(u.snake) / (n * n)]
+        feats["hambre"] = [u.steps_since_apple / u.max_hunger]
+
+        out = [v for f in self.FEATURES for v in feats[f]]
+        return np.clip(np.array(out, dtype=np.float32), 0.0, 1.0)
 
 
 # =========================================================================== TODO 7
@@ -63,12 +104,38 @@ class SnakeReward(gym.Wrapper):
 
     Podéis quedaros con "sparse" si lo justificáis; cambiar la recompensa es una iteración
     más del diario. Si la cambiáis, comprobad que las manzanas suben, no solo el retorno.
+
+    Diseño: "sparse" + shaping basado en potencial (Ng, Harada y Russell, 1999)
+        Φ(s) = −distancia_Manhattan(cabeza, manzana) / (2n)        ∈ (−1, 0]
+        F    = γ Φ(s′) − Φ(s),   con Φ(s′) = 0 si s′ es terminal o truncado
+    No cambia la política óptima y un bucle acercarse-alejarse suma ≈ 0, a diferencia del
+    "distance" del entorno (+0,1/−0,1), que se puede explotar (efecto cobra).
+    Al comer, la manzana nueva aparece lejos y F es negativo: es correcto, porque Φ es
+    función del estado (que incluye la manzana) y la suma sigue telescopando.
+    γ debe ser el mismo que el del algoritmo (0,99 por defecto en REINFORCE, A2C y PPO).
     """
+
+    def __init__(self, env: gym.Env, gamma: float = 0.99):
+        super().__init__(env)
+        self.gamma = gamma
+        self._phi = 0.0
+
+    def _potential(self) -> float:
+        u = self.env.unwrapped
+        hx, hy = u.snake[0]
+        ax, ay = u.apple
+        return -(abs(ax - hx) + abs(ay - hy)) / (2 * u.grid_size)
+
+    def reset(self, **kwargs):
+        obs, info = self.env.reset(**kwargs)
+        self._phi = self._potential()
+        return obs, info
 
     def step(self, action):
         obs, reward, terminated, truncated, info = self.env.step(action)
-        # TODO 7: modificad `reward` usando el estado de self.env.unwrapped e `info`.
-        raise NotImplementedError("TODO 7: define tu recompensa")
+        phi_next = 0.0 if (terminated or truncated) else self._potential()
+        reward = float(reward) + self.gamma * phi_next - self._phi
+        self._phi = phi_next
         return obs, reward, terminated, truncated, info
 
 

@@ -2,7 +2,7 @@
 
 ## Integrantes del grupo: Xabat Maortua, Garai Martínez de Santos, Mikel Hernández y Markel Crespo <br> 
 Uso de asistentes de IA (para qué y en qué partes):
-- Claude Code (Anthropic): script `itera.sh` y plantillas de `DIARIO.md` e `INFORME.md`. Además, se ha utilizado como asistente de ayuda para completar el código.
+- Claude Code (Anthropic): script `itera.sh` y plantillas de `DIARIO.md` e `INFORME.md`. Además, se ha utilizado como asistente de ayuda para completar el código:.
 
 ## Reglas
 
@@ -16,7 +16,10 @@ Iteraciones obligatorias: (1) observación original; (2) al menos una observaci�
 
 ## Comprobaciones previas
 
-- Política aleatoria en el Snake (`python snake_env.py`, 50 partidas): 0,02 manzanas por partida, 3,6 pasos de media, 100 % de las partidas acaban por «cuerpo» (con acciones absolutas, 1 de cada 4 acciones es ir hacia atrás contra el cuello). Es el suelo.
+- Política aleatoria en el Snake (`python snake_env.py`, 50 partidas): 0,02 manzanas por partida, 4,4 pasos de media, 98 % de las partidas acaban por «cuerpo» (49 de 50; con acciones absolutas, 1 de cada 4 acciones es ir hacia atrás contra el cuello). Es el suelo.
+- `--check`: TODO 1–5 OK (valores de `reward_to_go`, formas, signo de la pérdida, el actor no entrena al crítico). TODO 6 y 7: diseño de tamaño 18 en [0, 1] y recompensa finita.
+- CartPole (`--env CartPole-v1 --seeds 0 --steps 50000`): sin baseline, retorno de evaluación 9 → 110 → 409 → **500** (30 k pasos) → 377; con baseline, 9 → 147 → 462 → 478 → 482 → 371. Los dos aprenden (máximo 500); la caída final es la inestabilidad típica de REINFORCE con `lr` fijo. El algoritmo funciona: si algo no aprende en el Snake, será el diseño.
+- Comprobación de la recompensa propia: tres vueltas a un cuadrado de 2×2 (12 pasos) suman +0,035 de shaping sin descontar (≈ 0; descontado telescopa exactamente). Con el «distance» del entorno también suma 0 sin descontar, pero con γ < 1 acercarse (+0,1) y luego alejarse (−0,99·0,1) da retorno descontado positivo: se puede explotar.
 
 ## Plan orientativo (se reescribe según lo que salga)
 
@@ -42,7 +45,7 @@ Se regenera en `tabla_diario.md` en cada `./itera.sh`; pegad aquí la versión f
 
 ## Iteración 1 · `it01_original`
 
-**Hipótesis.** (¿Qué limita al agente? Mirar antes cómo acaba la política aleatoria y la observación original: posición absoluta, Δ a la manzana, longitud y las últimas 30 acciones. ¿Puede saber el agente si el siguiente paso es mortal?)
+**Hipótesis.** La aleatoria muere casi siempre por «cuerpo» al girar hacia atrás. La observación original (cabeza absoluta, Δ a la manzana, longitud, últimas 30 acciones) contiene la última acción, así que la dirección actual sí es deducible y el agente debería aprender pronto a no ir hacia atrás. Las paredes solo se pueden inferir de la posición absoluta (hay que aprender una función umbral de x e y por cada borde), y el cuerpo, más allá del cuello, no se ve en absoluto. El Δ a la manzana es directo: debería aprender a ir hacia ella. Pensamos que lo que le limitará es no saber si el siguiente paso es mortal.
 
 **Cambio.** Ninguno: punto de partida.
 
@@ -50,7 +53,7 @@ Se regenera en `tabla_diario.md` en cada `./itera.sh`; pegad aquí la versión f
 ./itera.sh it01_original --obs original --reward sparse --seeds 0,1 --steps 100000
 ```
 
-**Predicción** (antes de lanzar). Manzanas ≈ … ; partidas que acabarán sobre todo por … porque …
+**Predicción** (antes de lanzar). Manzanas ≈ 1–2; la causa de fin pasará de «cuerpo» (aleatoria) a sobre todo «pared», porque el Δ empuja hacia la manzana pero no hay ningún rasgo que diga «delante hay un borde». Con 30 acciones de historial (35 entradas, casi todas ruido para decidir) esperamos una curva lenta y ruidosa.
 
 **Resultado.** (fila de `tabla_diario.md` + lo que se ve con `--watch`)
 
