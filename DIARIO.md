@@ -2,7 +2,7 @@
 
 ## Integrantes del grupo: Xabat Maortua, Garai Martínez de Santos, Mikel Hernández y Markel Crespo <br> 
 Uso de asistentes de IA (para qué y en qué partes):
-- Claude Code (Anthropic): script `itera.sh` y plantillas de `DIARIO.md` e `INFORME.md`. Además, se ha utilizado como asistente para completar el código y para corregir en `plot_results.py` la alineación de las semillas, que dejaba fuera de las figuras la última evaluación.
+- Claude Code (Anthropic): script `itera.sh` y plantillas de `DIARIO.md` e `INFORME.md`; código de los TODO 1–4 de `lab_3_3_reinforce.py` (`PolicyNet`, `reward_to_go`, `collect_episode` y `policy_loss` sin baseline); corrección en `plot_results.py` de la alineación de las semillas, que dejaba fuera de las figuras la última evaluación; GIF del modelo final (`figuras/it07_seed0.gif`) y regeneración de `INFORME.pdf` con las figuras corregidas.
 
 ## Reglas
 
@@ -239,6 +239,8 @@ Las fichas de it07, it08 e it09 se escriben juntas, antes de lanzar ninguna de l
 | it07_final | REINFORCE | custom | custom | 5 | 200.098 | 13,98 | [12,33, 15,41] | 14,39 | 0 % | 100 % | 0 % |
 
 Manzanas por semilla (media de las 3 últimas evaluaciones): 15,4 · 14,4 · 10,9 · 13,4 · 15,8. Curvas: todas las semillas están ya entre 9,3 y 13,5 a 50 000 pasos y terminan entre 12,0 y 16,8; la semilla 2 baja de 12,8 a 10,1 a mitad y se recupera solo en parte. Muere siempre por «cuerpo», con una longitud ≈ 17 (manzanas + 3).
+
+Viéndolo jugar (`--watch --gif`, semilla 0, `figuras/it07_seed0.gif`: 19 manzanas, 184 pasos): va a la manzana por el camino más corto en forma de L, sin rodeos ni bucles. Al final sube pegado a su propio cuerpo, gira y baja por la columna de al lado hacia la manzana, y se mete en un pasillo de una casilla de ancho cerrado por su cuerpo, del que no puede salir. Es la estrategia voraz que describíamos desde it04: no anticipa que el camino a la manzana lo encierra.
 
 Acertamos las tres partes de la predicción: 14,0 manzanas (rango 13–16), un IC de anchura 3,1 y despegue antes de 50 000 pasos en todas las semillas. Doblar el presupuesto apenas mueve la meseta (13,8 en it04 con 100 000 pasos): desde los 25 000 pasos, REINFORCE solo oscila alrededor de 13–15.
 
