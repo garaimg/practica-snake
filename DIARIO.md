@@ -2,7 +2,7 @@
 
 ## Integrantes del grupo: Xabat Maortua, Garai Martínez de Santos, Mikel Hernández y Markel Crespo <br> 
 Uso de asistentes de IA (para qué y en qué partes):
-- Claude Code (Anthropic): script `itera.sh` y plantillas de `DIARIO.md` e `INFORME.md`; código de los TODO 1–4 de `lab_3_3_reinforce.py` (`PolicyNet`, `reward_to_go`, `collect_episode` y `policy_loss` sin baseline); corrección en `plot_results.py` de la alineación de las semillas, que dejaba fuera de las figuras la última evaluación; GIF del modelo final (`figuras/it07_seed0.gif`) y regeneración de `INFORME.pdf` con las figuras corregidas.
+- Claude Code (Anthropic): script `itera.sh` y plantillas de `DIARIO.md` e `INFORME.md`; ayuda en el desarrollo del código.
 
 ## Reglas
 
