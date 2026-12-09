@@ -2,7 +2,7 @@
 
 ## Integrantes del grupo: Xabat Maortua, Garai Martínez de Santos, Mikel Hernández y Markel Crespo <br> 
 Uso de asistentes de IA (para qué y en qué partes):
-- Claude Code (Anthropic): script `itera.sh` y plantillas de `DIARIO.md` e `INFORME.md`. Además, se ha utilizado como asistente de ayuda para completar el código:.
+- Claude Code (Anthropic): script `itera.sh` y plantillas de `DIARIO.md` e `INFORME.md`. Además, se ha utilizado como asistente para completar el código y para corregir en `plot_results.py` la alineación de las semillas, que dejaba fuera de las figuras la última evaluación.
 
 ## Reglas
 
