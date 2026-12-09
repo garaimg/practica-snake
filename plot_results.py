@@ -21,6 +21,13 @@ from pathlib import Path
 import numpy as np
 
 
+def _dedup(t, y):
+    """Si un paso se evaluó dos veces (SB3 evalúa también al terminar), se queda la última."""
+    t = np.asarray(t)
+    keep = np.r_[t[1:] != t[:-1], True]
+    return t[keep], np.asarray(y)[keep]
+
+
 def load_runs(config_dir: Path, metric: str):
     """Devuelve (timesteps, matriz [n_semillas, n_evaluaciones]) alineada en el tiempo."""
     curves = []
@@ -43,10 +50,14 @@ def load_runs(config_dir: Path, metric: str):
             curves.append((t, y))
     if not curves:
         return None, None
-    # rejilla común: hasta el final de la semilla más corta
-    t_end = min(c[0][-1] for c in curves)
-    grid = curves[0][0][curves[0][0] <= t_end]
-    mat = np.stack([np.interp(grid, t, y) for t, y in curves])
+    # Rejilla común: las evaluaciones de la primera semilla. Cada semilla evalúa en pasos
+    # ligeramente distintos (se evalúa al acabar un lote de partidas), así que se toleran
+    # desfases de hasta media evaluación: si no, se perdería la evaluación final.
+    t0 = np.unique(curves[0][0])
+    tol = 0.5 * np.median(np.diff(t0)) if len(t0) > 1 else 0
+    t_end = min(c[0][-1] for c in curves) + tol
+    grid = t0[t0 <= t_end]
+    mat = np.stack([np.interp(grid, *_dedup(t, y)) for t, y in curves])
     return grid, mat
 
 
