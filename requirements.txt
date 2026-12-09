@@ -1,6 +1,8 @@
-# Práctica Snake · REINFORCE (Python 3.10–3.12)
-torch
-gymnasium>=1.0
-stable-baselines3[extra]>=2.4   # A2C/PPO de referencia; incluye tensorboard y opencv (--watch)
-matplotlib
-imageio                         # --watch --gif
+# Práctica Snake · REINFORCE (Python 3.10–3.12; resultados obtenidos con Python 3.12)
+# Versiones exactas del entorno con el que se entrenaron todas las iteraciones.
+torch==2.14.0
+gymnasium==1.3.0
+stable-baselines3[extra]==2.9.0   # A2C/PPO de referencia; incluye tensorboard y opencv (--watch)
+numpy==2.5.3
+matplotlib==3.11.2
+imageio==2.38.0                   # --watch --gif
