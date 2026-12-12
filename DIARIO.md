@@ -7,19 +7,19 @@ Uso de asistentes de IA (para qué y en qué partes):
 ## Reglas
 
 - Cada iteración cambia **una sola cosa** respecto a otra anterior: la observación, la recompensa, un hiperparámetro, el baseline…
-- La ficha se rellena **antes de lanzar** hasta la predicción incluida. El resultado y la decisión se escriben después.
-- Se lanza con `./itera.sh itNN_nombre <argumentos>`: hace un commit de la ficha **antes** de entrenar (prueba de que la predicción es previa), entrena, genera `tabla_diario.md` y hace commit de los logs. Al terminar la ficha: `./itera.sh --cerrar itNN_nombre`.
-- **Explorar barato**: 2 semillas y 100 000 pasos. **Confirmar caro**: solo las 2–3 configuraciones finales, con 5 semillas y 200 000 pasos.
+- La hipótesis, el cambio y la predicción se escriben **antes de lanzar**. El resultado y la decisión, después.
+- Cada iteración se lanza con `./itera.sh itNN_nombre <argumentos>`. El script guarda la ficha en git **antes** de entrenar (así queda probado que la predicción es previa), entrena, genera `tabla_diario.md` y guarda los logs. Al terminar: `./itera.sh --cerrar itNN_nombre`.
+- **Explorar barato**: 2 semillas y 100 000 pasos. **Confirmar caro**: solo las configuraciones finales, con 5 semillas y 200 000 pasos.
 - Una iteración que no mejora, bien analizada, vale lo mismo que una que mejora.
 
-Iteraciones obligatorias: (1) observación original; (2) al menos una observación propia; (3) ablación de un rasgo; (4) con y sin baseline (5 semillas); (5) A2C y PPO con el diseño final (5 semillas).
+Iteraciones obligatorias: (1) observación original; (2) al menos una observación propia; (3) quitar un dato de la observación para ver cuánto aporta (ablación); (4) con y sin baseline (5 semillas); (5) A2C y PPO con el diseño final (5 semillas).
 
 ## Comprobaciones previas
 
-- Política aleatoria en el Snake (`python snake_env.py`, 50 partidas): 0,02 manzanas por partida, 4,4 pasos de media, 98 % de las partidas acaban por «cuerpo» (49 de 50; con acciones absolutas, 1 de cada 4 acciones es ir hacia atrás contra el cuello). Es el suelo.
-- `--check`: TODO 1–5 OK (valores de `reward_to_go`, formas, signo de la pérdida, el actor no entrena al crítico). TODO 6 y 7: diseño de tamaño 18 en [0, 1] y recompensa finita.
-- CartPole (`--env CartPole-v1 --seeds 0 --steps 50000`): sin baseline, retorno de evaluación 9 → 110 → 409 → **500** (30 k pasos) → 377; con baseline, 9 → 147 → 462 → 478 → 482 → 371. Los dos aprenden (máximo 500); la caída final es la inestabilidad típica de REINFORCE con `lr` fijo. El algoritmo funciona: si algo no aprende en el Snake, será el diseño.
-- Comprobación de la recompensa propia: tres vueltas a un cuadrado de 2×2 (12 pasos) suman +0,035 de shaping sin descontar (≈ 0; descontado telescopa exactamente). Con el «distance» del entorno también suma 0 sin descontar, pero con γ < 1 acercarse (+0,1) y luego alejarse (−0,99·0,1) da retorno descontado positivo: se puede explotar.
+- **Política aleatoria** (`python snake_env.py`, 50 partidas): 0,02 manzanas por partida y 4,4 pasos de media. El 98 % de las partidas acaba contra su propio cuerpo (49 de 50), porque 1 de cada 4 acciones es ir hacia atrás y chocar con el cuello. Es el mínimo a superar.
+- **`--check`**: TODO 1–5 correctos (valores de `reward_to_go`, tamaños, signo de la pérdida, el actor no entrena al crítico). TODO 6 y 7: observación de 18 valores entre 0 y 1 y recompensa siempre finita.
+- **CartPole** (`--env CartPole-v1 --seeds 0 --steps 50000`): sin baseline, el retorno sube 9 → 110 → 409 → **500** (a los 30 000 pasos) → 377; con baseline, 9 → 147 → 462 → 478 → 482 → 371. Los dos aprenden (el máximo es 500). La bajada final es normal en REINFORCE con un `lr` fijo. Conclusión: el algoritmo funciona, así que si algo no aprende en el Snake será por el diseño.
+- **Recompensa propia**: dando tres vueltas a un cuadrado de 2×2 (12 pasos) la ayuda suma +0,035, prácticamente 0. Es decir, dar vueltas no da puntos. Con la recompensa «distance» del entorno no pasa lo mismo: acercarse (+0,1) y luego alejarse (−0,99·0,1) deja un pequeño beneficio, y el agente podría aprovecharlo dando vueltas.
 
 ## Plan (reescrito con las iteraciones que se hicieron)
 
@@ -27,10 +27,10 @@ Iteraciones obligatorias: (1) observación original; (2) al menos una observaci�
 |---|---|---|---|
 | 1 | `it01_original` | — | Punto de partida obligatorio |
 | 2 | `it02_custom` | it01: `--obs custom` | Observación relativa a la cabeza (peligro, manzana, dirección, espacio, longitud, hambre) |
-| 3 | `it03_sin_espacio` | it02: quitar «espacio» de `FEATURES` | Ablación del rasgo calculado, el único que ve el cuerpo a distancia (it02 muere por «cuerpo») |
-| 4 | `it04_reward_custom` | it02: `--reward custom` | Shaping por potencial para acelerar el despegue (en it02 una semilla tardó 75 000 pasos) |
-| 5 | `it05_baseline` | it04: `--baseline` | Reducir varianza del gradiente |
-| 6 | `it06_cola` | it04: añadir el rasgo «cola» | Atacar la causa de fin dominante («cuerpo» al medir ≈ 18) |
+| 3 | `it03_sin_espacio` | it02: quitar «espacio» | Ablación del dato calculado, el único que ve el cuerpo a distancia (it02 muere contra su cuerpo) |
+| 4 | `it04_reward_custom` | it02: `--reward custom` | Ayuda por acercarse a la manzana, para que aprenda antes (en it02 una semilla tardó 75 000 pasos) |
+| 5 | `it05_baseline` | it04: `--baseline` | Que el aprendizaje sea menos ruidoso |
+| 6 | `it06_cola` | it04: añadir el dato «cola» | Evitar que se encierre con su cuerpo (muere así al medir unas 18 casillas) |
 | 7 | `it07_final` | it04: 5 semillas, 200 000 pasos | Confirmación del diseño final, sin baseline |
 | 8 | `it08_final_baseline` | it07: `--baseline` | Confirmación con baseline |
 | 9 | `it09_ref` | it07: A2C y PPO de SB3 | Referencia, mismo diseño y presupuesto |
@@ -52,7 +52,7 @@ Se regenera en `tabla_diario.md` en cada `./itera.sh`; versión final:
 | it09_ref_a2c | A2C | custom | custom | 5 | 200.000 | 20,30 | [18,87, 21,79] | 20,40 | 0 % | 100 % | 0 % | algoritmo |
 | it09_ref_ppo | PPO | custom | custom | 5 | 200.704 | 24,51 | [21,60, 26,71] | 25,45 | 0 % | 100 % | 0 % | algoritmo |
 
-Notas sobre la columna «Cambia» (compara con la fila anterior, no con la referencia de cada iteración): it04 se compara con it02 (solo cambia la recompensa; la observación se restauró tras la ablación de it03); it06 se compara con it04 (solo añade «cola»); it07 es it04 con 5 semillas y 200 000 pasos. Cada iteración cambia una sola cosa respecto a su referencia.
+Sobre la columna «Cambia»: compara cada fila con la de arriba, no con la iteración que tomamos como referencia. Por eso algunas filas muestran dos cambios. it04 se compara con it02 (solo cambia la recompensa; tras it03 se volvió a poner «espacio»). it06 se compara con it04 (solo añade «cola»). it07 es it04 con 5 semillas y 200 000 pasos. Respecto a su referencia, cada iteración cambia una sola cosa.
 
 Figuras: `figuras/exploracion.png` (it01–it06) y `figuras/resultados_finales.png` (it07–it09).
 
@@ -76,11 +76,11 @@ Figuras: `figuras/exploracion.png` (it01–it06) y `figuras/resultados_finales.p
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | it01_original | REINFORCE | original | sparse | 2 | 100.080 | 0,17 | [0,08, 0,25] | 0,17 | 100 % | 0 % | 0 % |
 
-Curvas de evaluación (manzanas): semilla 0: 0 → 0,05 → 0,05 → 0,05 → 0,15; semilla 1: 0 → 0 → 0,20 → 0,35 → 0,20. Jugando 50 partidas con la política final (en lugar de `--watch`): 0,12 y 0,22 manzanas (máximo 2), unos 28 pasos por partida, el **100 %** muere contra la pared con longitud ≈ 3, nunca hay bucles y solo el **46 %** de los pasos acerca a la manzana (lo mismo que moverse al azar).
+Evolución de las manzanas: semilla 0: 0 → 0,05 → 0,05 → 0,05 → 0,15; semilla 1: 0 → 0 → 0,20 → 0,35 → 0,20. Jugando 50 partidas con el modelo final: 0,12 y 0,22 manzanas (máximo 2), unos 28 pasos por partida y el **100 %** muere contra la pared, midiendo unas 3 casillas. Nunca da vueltas sin sentido, pero solo el **46 %** de sus pasos lo acercan a la manzana, lo mismo que moverse al azar.
 
-Acertamos la causa de fin (de «cuerpo» a «pared») pero fallamos por mucho las manzanas (0,17 frente a 1–2). Lo único que aprende es a **no girar hacia atrás** (0 % de «cuerpo», frente al 98 % de la aleatoria; la última acción está en el historial). No ha aprendido a seguir la manzana aunque el Δ está en la observación: con recompensa sparse, una manzana es un suceso rarísimo (≈ 0,02 por partida al principio) y casi todo el gradiente viene del −1 de morir, que no depende de dónde esté la manzana. Las paredes, inferibles solo con umbrales sobre x e y absolutas, no las aprende en 100 000 pasos.
+Acertamos cómo muere (pasa de chocar con su cuerpo a chocar con la pared), pero fallamos mucho en las manzanas (0,17 frente a 1–2). Lo único que aprende es a **no ir hacia atrás** (0 % de muertes contra su cuerpo, frente al 98 % al azar), porque la última acción está en la observación. No aprende a ir a por la manzana aunque sabe dónde está. El motivo: al principio casi nunca come (0,02 manzanas por partida), así que casi todo lo que aprende viene del −1 de morir, que no tiene nada que ver con la manzana. Y las paredes solo podría deducirlas de sus coordenadas, algo que no aprende en 100 000 pasos.
 
-**Decisión.** El cuello de botella es la observación: el agente no puede saber de forma directa si el siguiente paso es mortal, ni hacia qué acción está la manzana. Pasamos a la observación propia (it02), manteniendo la recompensa sparse para que solo cambie una cosa.
+**Decisión.** El problema es lo que ve: no sabe directamente si el siguiente paso lo mata ni hacia qué lado está la manzana. Pasamos a nuestra observación (it02) y mantenemos la recompensa sparse, para cambiar solo una cosa.
 
 ---
 
@@ -102,11 +102,11 @@ Acertamos la causa de fin (de «cuerpo» a «pared») pero fallamos por mucho la
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | it02_custom | REINFORCE | custom | sparse | 2 | 100.188 | 10,67 | [3,83, 17,50] | 10,67 | 3 % | 78 % | 19 % |
 
-Curvas (manzanas): semilla 0: 0 → 1,0 → **19,05** → 16,45 → 17,00 (despega entre 25 k y 50 k pasos y se estanca); semilla 1: 0,05 → 0,40 → 1,00 → 1,75 → **8,75** (despega tarde y sigue subiendo al final). Con 50 partidas de la política final: semilla 0, 15,9 manzanas (máximo 32), 98 % «cuerpo» con longitud media 19 al morir y el 95 % de los pasos acercan a la manzana; semilla 1, 8,3 manzanas (máximo 19), 100 % «cuerpo» con longitud 11 y el 84 % de los pasos acercan.
+Evolución de las manzanas: semilla 0: 0 → 1,0 → **19,05** → 16,45 → 17,00 (empieza a comer entre los 25 000 y los 50 000 pasos y luego se estanca); semilla 1: 0,05 → 0,40 → 1,00 → 1,75 → **8,75** (empieza tarde y sigue subiendo al final). Con 50 partidas del modelo final: semilla 0, 15,9 manzanas (máximo 32), el 98 % muere contra su cuerpo midiendo 19 casillas de media, y el 95 % de sus pasos lo acercan a la manzana; semilla 1, 8,3 manzanas (máximo 19), el 100 % muere contra su cuerpo midiendo 11, y el 84 % de sus pasos lo acercan.
 
-Superamos la predicción (10,7 frente a 4–8): pasar de 0,17 a 10,7 manzanas cambiando solo la observación confirma que el límite de it01 era lo que el agente podía ver. La «pared» casi desaparece (3 %) y la causa de fin dominante es el «cuerpo», como esperábamos. El 19 % de «hambre» de la tabla viene de las evaluaciones intermedias de la semilla 1 (todavía aprendiendo); las políticas finales ya casi no mueren de hambre (2 % de partidas con bucles). Ojo con la varianza entre semillas: el IC [3,8, 17,5] es enorme con 2 semillas, y la semilla 1 aún no había convergido.
+Superamos la predicción (10,7 frente a 4–8). Pasar de 0,17 a 10,7 manzanas cambiando solo la observación confirma que el problema de it01 era lo que veía. Casi deja de chocar con la pared (3 %) y ahora muere sobre todo contra su cuerpo, como esperábamos. El 19 % de muertes por hambre de la tabla sale de evaluaciones de la semilla 1 cuando aún estaba aprendiendo; los modelos finales casi nunca mueren de hambre (2 % de partidas dando vueltas). Ojo: las dos semillas son muy distintas, el IC [3,8, 17,5] es enorme y la semilla 1 aún no había terminado de aprender.
 
-**Decisión.** La observación propia es la base de aquí en adelante. Ahora la serpiente muere al encerrarse con su cuerpo; el único rasgo que ve el cuerpo más allá de la casilla vecina es «espacio» (casillas libres en línea recta). Es también el rasgo calculado que hemos declarado, así que la ablación más informativa es quitarlo (it03).
+**Decisión.** Nuestra observación se queda como base. Ahora la serpiente muere al encerrarse con su cuerpo, y el único dato que ve el cuerpo más allá de la casilla de al lado es «espacio» (casillas libres en línea recta). Además es el dato calculado que hemos declarado, así que lo más útil es probar a quitarlo (it03).
 
 ---
 
@@ -129,11 +129,11 @@ Superamos la predicción (10,7 frente a 4–8): pasar de 0,17 a 10,7 manzanas ca
 | it02_custom | REINFORCE | custom | sparse | 2 | 100.188 | 10,67 | [3,83, 17,50] | 10,67 | 3 % | 78 % | 19 % |
 | it03_sin_espacio | REINFORCE | custom (sin «espacio») | sparse | 2 | 100.068 | 11,66 | [8,72, 14,60] | 11,66 | 0 % | 100 % | 0 % |
 
-Curvas (manzanas): semilla 0: 0 → 3,85 → 7,65 → 8,00 → 10,50; semilla 1: 0,15 → 2,65 → 14,70 → 14,30 → 14,80. Con 50 partidas de la política final: 14,5 y 15,9 manzanas (máximos 33 y 29), 100 % «cuerpo» con longitud 17,5 y 18,9 al morir, el 92–94 % de los pasos acercan a la manzana y no hay bucles.
+Evolución de las manzanas: semilla 0: 0 → 3,85 → 7,65 → 8,00 → 10,50; semilla 1: 0,15 → 2,65 → 14,70 → 14,30 → 14,80. Con 50 partidas del modelo final: 14,5 y 15,9 manzanas (máximos 33 y 29), el 100 % muere contra su cuerpo midiendo 17,5 y 18,9 casillas, el 92–94 % de sus pasos lo acercan a la manzana y nunca da vueltas sin sentido.
 
-Fallamos la predicción: sin «espacio» no empeora, y hasta sale algo mejor (11,7 frente a 10,7), aunque dentro del ruido (los IC se solapan casi por completo). Muere igual que it02: siempre por «cuerpo» y a la misma longitud (≈ 18). Es decir, **con 100 000 pasos el agente no usa «espacio» para evitar encerrarse**: su estrategia es ir derecho a la manzana (> 90 % de los pasos la acercan) y eso basta hasta medir unas 18 casillas, con o sin ese rasgo. Además, las dos semillas despegan pronto (2,6–3,9 manzanas a 25 k pasos), mientras que en it02 la semilla 1 tardó mucho: con 4 entradas menos la red tiene menos que aprender, pero con 2 semillas no podemos separar eso de la suerte de la semilla.
+Fallamos la predicción: sin «espacio» no empeora, e incluso sale algo mejor (11,7 frente a 10,7), aunque la diferencia es tan pequeña que puede ser casualidad (los IC casi coinciden). Muere igual que en it02: contra su cuerpo y midiendo unas 18 casillas. O sea, **con 100 000 pasos el agente no usa «espacio» para no encerrarse**: simplemente va derecho a la manzana (más del 90 % de sus pasos se acercan), y eso le basta hasta medir unas 18 casillas, tenga o no ese dato. Además, las dos semillas empiezan a comer pronto (2,6–3,9 manzanas a los 25 000 pasos), mientras que en it02 la semilla 1 tardó mucho. Puede ser porque con 4 datos menos la red tiene menos que aprender, pero con 2 semillas no podemos distinguirlo de la suerte.
 
-**Decisión.** Mantenemos «espacio», como dijimos en la predicción que haríamos si la diferencia quedaba dentro del ruido. Así no decidimos a posteriori con 2 semillas. Queda anotado como resultado: es un rasgo que el agente aún no aprovecha, y la limitación real (encerrarse con el cuerpo al crecer) no la resuelve la información en línea recta; lo retomamos en «Límites» del informe. Volvemos a la observación de it02 (`obs_code` 92d00a7e, idéntico) para la siguiente iteración.
+**Decisión.** Mantenemos «espacio», como dijimos antes de lanzar que haríamos si la diferencia era tan pequeña; así no decidimos a la vista del resultado con solo 2 semillas. Queda anotado que el agente todavía no usa ese dato y que encerrarse con su cuerpo no se arregla con información en línea recta (lo comentamos en los límites del informe). En la siguiente iteración volvemos a la observación de it02 (`obs_code` 92d00a7e, idéntica).
 
 ---
 
@@ -156,11 +156,11 @@ Fallamos la predicción: sin «espacio» no empeora, y hasta sale algo mejor (11
 | it02_custom | REINFORCE | custom | sparse | 2 | 100.188 | 10,67 | [3,83, 17,50] | 10,67 | 3 % | 78 % | 19 % |
 | it04_reward_custom | REINFORCE | custom | custom | 2 | 100.278 | 13,77 | [13,33, 14,20] | 13,77 | 0 % | 100 % | 0 % |
 
-Curvas (manzanas): semilla 0: 0 → **13,10** → 12,85 → 14,20 → 12,95; semilla 1: 0,05 → **15,30** → 12,50 → 14,65 → 15,45. Con 50 partidas de la política final: 15,2 y 13,8 manzanas (máximos 28 y 31), 100 % «cuerpo» con longitud 18,2 y 16,8 al morir, el **98–99 %** de los pasos acercan a la manzana.
+Evolución de las manzanas: semilla 0: 0 → **13,10** → 12,85 → 14,20 → 12,95; semilla 1: 0,05 → **15,30** → 12,50 → 14,65 → 15,45. Con 50 partidas del modelo final: 15,2 y 13,8 manzanas (máximos 28 y 31), el 100 % muere contra su cuerpo midiendo 18,2 y 16,8 casillas, y el **98–99 %** de sus pasos lo acercan a la manzana.
 
-Acertamos la dirección, pero el efecto en el despegue fue mucho mayor de lo previsto: a 25 000 pasos las dos semillas ya están en 13–15 manzanas (predijimos > 3; en it02 tenían 1,0 y 0,4). El final (13,8) cae dentro del rango que predijimos (12–16), por encima de it02, y el IC se estrecha de ±7 a ±0,4: las dos semillas hacen lo mismo. La causa de fin sigue siendo 100 % «cuerpo», como esperábamos. Pero la curva **se aplana desde los 25 000 pasos**: el agente alcanza enseguida el techo de la estrategia «ir derecho a la manzana» (casi todos los pasos la acercan) y ahí se queda, encerrándose con su cuerpo al medir unas 17–18 casillas.
+Acertamos el sentido del cambio, pero el efecto fue mucho mayor de lo previsto: a los 25 000 pasos las dos semillas ya comen 13–15 manzanas (predijimos más de 3; en it02 tenían 1,0 y 0,4). El resultado final (13,8) está dentro de lo previsto (12–16), por encima de it02, y las dos semillas casi coinciden (el IC pasa de ±7 a ±0,4). Sigue muriendo siempre contra su cuerpo, como esperábamos. Pero la curva **se queda plana desde los 25 000 pasos**: el agente llega enseguida al máximo de su estrategia «ir siempre derecho a la manzana» y de ahí no pasa, porque se encierra con su cuerpo al medir unas 17–18 casillas.
 
-**Decisión.** Nos quedamos con la recompensa por potencial: el despegue rápido y la poca varianza entre semillas valen la pena, y no cambia la política óptima. El límite ya no es aprender a comer, sino la estrategia voraz que lleva a encerrarse. Siguiente iteración obligatoria: el baseline sobre it04.
+**Decisión.** Nos quedamos con esta recompensa: aprende mucho antes, las semillas dan casi lo mismo y no cambia cuál es la mejor forma de jugar. El problema ya no es aprender a comer, sino que su forma de jugar (ir directo a la manzana) acaba encerrándolo. Siguiente iteración obligatoria: añadir el baseline a it04.
 
 ---
 
@@ -183,11 +183,11 @@ Acertamos la dirección, pero el efecto en el despegue fue mucho mayor de lo pre
 | it04_reward_custom | REINFORCE | custom | custom | 2 | 100.278 | 13,77 | [13,33, 14,20] | 13,77 | 0 % | 100 % | 0 % |
 | it05_baseline | REINFORCE + baseline | custom | custom | 2 | 100.373 | 12,44 | [12,22, 12,67] | 12,44 | 0 % | 100 % | 0 % |
 
-Curvas (manzanas): semilla 0: 0 → 12,30 → 12,15 → 11,20 → 13,30; semilla 1: 0,05 → 12,55 → 12,75 → 12,20 → 13,05. Con 50 partidas de la política final: 13,5 y 13,4 manzanas (máximos 28 y 30), 100 % «cuerpo» con longitud 16,5 y 16,4 al morir, el 98–99 % de los pasos acercan a la manzana.
+Evolución de las manzanas: semilla 0: 0 → 12,30 → 12,15 → 11,20 → 13,30; semilla 1: 0,05 → 12,55 → 12,75 → 12,20 → 13,05. Con 50 partidas del modelo final: 13,5 y 13,4 manzanas (máximos 28 y 30), el 100 % muere contra su cuerpo midiendo 16,5 y 16,4 casillas, y el 98–99 % de sus pasos lo acercan a la manzana.
 
-La predicción acierta a medias: el techo es el mismo (despega igual de rápido, a 25 000 pasos ya está en 12,3–12,6, y muere igual, por «cuerpo», a longitud ≈ 16,5), y la curva es más estable (entre 11,2 y 13,3 frente a 12,5–15,5 de it04; las dos semillas casi idénticas). Pero queda algo por debajo del rango que predijimos (12,4 frente a 13–16) y de it04 (13,8). Los IC no se solapan, aunque con 2 semillas el bootstrap infravalora la incertidumbre; lo confirmaremos con 5 semillas en it07/it08. Una explicación posible: con el shaping la señal ya es densa y la normalización ya actúa como baseline constante, así que v̂ aporta poco en reducción de varianza y, mientras el crítico aprende, añade su propio ruido a la ventaja.
+Acertamos a medias. El límite es el mismo: aprende igual de rápido (a los 25 000 pasos ya come 12,3–12,6) y muere igual, contra su cuerpo midiendo unas 16,5 casillas. Y la curva es más estable (entre 11,2 y 13,3, frente a 12,5–15,5 en it04; las dos semillas casi iguales). Pero queda algo por debajo de lo previsto (12,4 frente a 13–16) y de it04 (13,8). Los IC no se solapan, pero con solo 2 semillas se subestima la incertidumbre, así que lo comprobaremos con 5 semillas (it07 frente a it08). Una posible explicación: la ayuda por acercarse ya da información en cada paso y la normalización ya resta la media, así que el crítico aporta poco y, mientras aprende, mete su propio ruido.
 
-**Decisión.** El baseline no sube el techo: lo que limita es la estrategia voraz, no la varianza del gradiente. it04 (sin baseline) sigue siendo la mejor configuración y es la base de it06. La comparación con y sin baseline se hará en serio con 5 semillas (it07 frente a it08).
+**Decisión.** El baseline no mejora el máximo: lo que limita es la forma de jugar (ir directo a la manzana), no el ruido del aprendizaje. it04 (sin baseline) sigue siendo la mejor configuración y es la base de it06. La comparación de verdad, con 5 semillas, será it07 frente a it08.
 
 ---
 
@@ -210,11 +210,11 @@ La predicción acierta a medias: el techo es el mismo (despega igual de rápido,
 | it04_reward_custom | REINFORCE | custom | custom | 2 | 100.278 | 13,77 | [13,33, 14,20] | 13,77 | 0 % | 100 % | 0 % |
 | it06_cola | REINFORCE | custom + «cola» | custom | 2 | 100.329 | 12,28 | [11,32, 13,23] | 12,28 | 1 % | 99 % | 0 % |
 
-Curvas (manzanas): semilla 0: 0 → **0,55** → 8,50 → 10,95 → 14,50 (aún subiendo); semilla 1: 0 → **2,40** → 12,55 → 13,95 → 13,20. Con 50 partidas de la política final: 14,9 y 14,1 manzanas (máximos 36 y 27), 96–100 % «cuerpo» con longitud **18,0 y 17,1** al morir (it04: 18,2 y 16,8), el 96–98 % de los pasos acercan a la manzana.
+Evolución de las manzanas: semilla 0: 0 → **0,55** → 8,50 → 10,95 → 14,50 (aún subiendo); semilla 1: 0 → **2,40** → 12,55 → 13,95 → 13,20. Con 50 partidas del modelo final: 14,9 y 14,1 manzanas (máximos 36 y 27), el 96–100 % muere contra su cuerpo midiendo **18,0 y 17,1** casillas (it04: 18,2 y 16,8), y el 96–98 % de sus pasos lo acercan a la manzana.
 
-Acertamos que la diferencia quedaría dentro del ruido (12,3 frente a 13,8, IC solapados con los de it02–it05), pero la señal que dijimos que buscaríamos no aparece: la longitud al morir es la misma que en it04 (≈ 17–18). El agente no aprende a seguir la cola: sigue yendo derecho a la manzana. Lo que sí cambia es el **despegue**: a 25 000 pasos tiene 0,55 y 2,40 manzanas, frente a 13–15 en it04 con la misma recompensa. Con 4 entradas más, que al principio no aportan nada para comer, la red tarda más en encontrar la relación «manzana → acción». Es lo mismo que intuimos en it03 al quitar «espacio» (despegue más temprano con menos entradas), ahora en sentido contrario.
+Acertamos que la diferencia sería pequeña (12,3 frente a 13,8, con IC que se solapan con los de it02–it05), pero no aparece la señal que dijimos que buscaríamos: muere midiendo lo mismo que en it04 (unas 17–18 casillas). No aprende a seguir su cola; sigue yendo derecho a la manzana. Lo que sí cambia es **cuándo empieza a comer**: a los 25 000 pasos come 0,55 y 2,40 manzanas, frente a 13–15 en it04 con la misma recompensa. Con 4 datos más, que al principio no sirven para comer, a la red le cuesta más encontrar la relación «manzana → acción». Es lo mismo que vimos en it03 al quitar «espacio» (empezaba antes con menos datos), pero al revés.
 
-**Decisión.** Descartamos «cola» y volvemos a la observación de it04 (18 valores; `obs_code` 92d00a7e, idéntico). Conclusión de it03 e it06: con REINFORCE y este presupuesto, añadir información sobre el cuerpo no rompe el techo de ≈ 17–18 casillas, porque el agente no tiene incentivo para usarla hasta que es largo, y eso pasa en pocas partidas y al final. Sería un problema de crédito a largo plazo y de exploración, más que de lo que el agente ve. **Diseño final: observación de 18 valores + recompensa por potencial (it04).** Pasamos a confirmar con 5 semillas y 200 000 pasos.
+**Decisión.** Descartamos «cola» y volvemos a la observación de it04 (18 valores; `obs_code` 92d00a7e, idéntica). Lo que aprendemos de it03 e it06: con REINFORCE y estos pasos, darle más información sobre su cuerpo no le hace pasar de unas 17–18 casillas. Esa información solo sirve cuando ya es larga, en pocas partidas y al final, así que no tiene motivo para aprender a usarla. El problema es aprender las consecuencias a largo plazo, no lo que ve. **Diseño final: observación de 18 valores + recompensa por potencial (it04).** Pasamos a confirmarlo con 5 semillas y 200 000 pasos.
 
 ---
 
@@ -238,13 +238,13 @@ Las fichas de it07, it08 e it09 se escriben juntas, antes de lanzar ninguna de l
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | it07_final | REINFORCE | custom | custom | 5 | 200.098 | 13,98 | [12,33, 15,41] | 14,39 | 0 % | 100 % | 0 % |
 
-Manzanas por semilla (media de las 3 últimas evaluaciones): 15,4 · 14,4 · 10,9 · 13,4 · 15,8. Curvas: todas las semillas están ya entre 9,3 y 13,5 a 50 000 pasos y terminan entre 12,0 y 16,8; la semilla 2 baja de 12,8 a 10,1 a mitad y se recupera solo en parte. Muere siempre por «cuerpo», con una longitud ≈ 17 (manzanas + 3).
+Manzanas por semilla (media de las 3 últimas evaluaciones): 15,4 · 14,4 · 10,9 · 13,4 · 15,8. A los 50 000 pasos todas las semillas ya comen entre 9,3 y 13,5 manzanas, y terminan entre 12,0 y 16,8. La semilla 2 baja de 12,8 a 10,1 a mitad de entrenamiento y solo se recupera en parte. Siempre muere contra su cuerpo, midiendo unas 17 casillas (manzanas + 3).
 
 Viéndolo jugar (`--watch --gif`, semilla 0, `figuras/it07_seed0.gif`: 19 manzanas, 184 pasos): va a la manzana por el camino más corto en forma de L, sin rodeos ni bucles. Al final sube pegado a su propio cuerpo, gira y baja por la columna de al lado hacia la manzana, y se mete en un pasillo de una casilla de ancho cerrado por su cuerpo, del que no puede salir. Es la estrategia voraz que describíamos desde it04: no anticipa que el camino a la manzana lo encierra.
 
-Acertamos las tres partes de la predicción: 14,0 manzanas (rango 13–16), un IC de anchura 3,1 y despegue antes de 50 000 pasos en todas las semillas. Doblar el presupuesto apenas mueve la meseta (13,8 en it04 con 100 000 pasos): desde los 25 000 pasos, REINFORCE solo oscila alrededor de 13–15.
+Acertamos las tres partes de la predicción: 14,0 manzanas (previsto 13–16), un IC de anchura 3,1 y todas las semillas comiendo antes de 50 000 pasos. Doblar los pasos apenas cambia el resultado (13,8 en it04 con 100 000 pasos): desde los 25 000 pasos, REINFORCE solo oscila entre 13 y 15 manzanas.
 
-**Decisión.** Es nuestro resultado de REINFORCE con el diseño final. Su `policy.pt` (semillas 0–4) es el modelo que se entrega.
+**Decisión.** Es nuestro resultado final de REINFORCE. Sus modelos (`policy.pt`, semillas 0–4) son los que entregamos.
 
 ---
 
@@ -267,11 +267,11 @@ Acertamos las tres partes de la predicción: 14,0 manzanas (rango 13–16), un I
 | it07_final | REINFORCE | custom | custom | 5 | 200.098 | 13,98 | [12,33, 15,41] | 14,39 | 0 % | 100 % | 0 % |
 | it08_final_baseline | REINFORCE + baseline | custom | custom | 5 | 200.322 | 13,96 | [12,50, 15,64] | 13,59 | 0 % | 100 % | 0 % |
 
-Manzanas por semilla: 13,8 · 12,7 · 11,8 · 14,4 · 17,2. Diferencia con it07 (con − sin baseline): **−0,02 manzanas, IC 95 % bootstrap [−2,1, +2,3]**. Curvas por semilla algo más regulares que en it07: tras el despegue, la variación media entre evaluaciones consecutivas es de 0,85 manzanas (it07: 1,14), aunque dos semillas de it08 también tienen caídas puntuales de más de 2 manzanas; la semilla 4 sigue subiendo hasta 18,4 al final.
+Manzanas por semilla: 13,8 · 12,7 · 11,8 · 14,4 · 17,2. Diferencia con it07 (con baseline − sin baseline): **−0,02 manzanas, IC 95 % [−2,1, +2,3]**. Las curvas de cada semilla son algo más regulares que en it07: de una evaluación a la siguiente cambian 0,85 manzanas de media (it07: 1,14), aunque dos semillas de it08 también tienen bajadas puntuales de más de 2 manzanas. La semilla 4 sigue subiendo hasta 18,4 al final.
 
-Acertamos que la diferencia no sería significativa (IC de la diferencia centrado en 0) y, en parte, que las curvas serían algo más estables (efecto pequeño); fallamos el «1 manzana por debajo» que habíamos extrapolado de it05: con 5 semillas, la diferencia de it04 frente a it05 (1,3 manzanas con 2 semillas) desaparece. Es un buen ejemplo de por qué no se concluye con 2 semillas.
+Acertamos que no habría una diferencia clara (el IC de la diferencia incluye el 0) y, en parte, que las curvas serían algo más estables (es un efecto pequeño). Fallamos el «1 manzana por debajo» que habíamos sacado de it05: con 5 semillas, la diferencia de 1,3 manzanas que vimos con 2 semillas desaparece. Es un buen ejemplo de por qué no se debe concluir nada con solo 2 semillas.
 
-**Decisión.** Con este diseño, el baseline no mejora REINFORCE en manzanas: la recompensa por potencial ya da una señal densa y la normalización del lote ya actúa como baseline constante, de modo que la reducción de varianza que aporta v̂ no se traduce en un techo más alto. El límite lo pone la estrategia voraz, que ninguna de las dos versiones supera.
+**Decisión.** Con este diseño, el baseline no hace que REINFORCE coma más manzanas. La ayuda por acercarse ya da información en cada paso y la normalización ya resta la media, así que el crítico apenas reduce el ruido, y eso no sube el máximo. Lo que limita es la forma de jugar (ir directo a la manzana), y ninguna de las dos versiones la supera.
 
 ---
 
@@ -295,8 +295,8 @@ Acertamos que la diferencia no sería significativa (IC de la diferencia centrad
 | it09_ref_a2c | A2C | custom | custom | 5 | 200.000 | 20,30 | [18,87, 21,79] | 20,40 | 0 % | 100 % | 0 % |
 | it09_ref_ppo | PPO | custom | custom | 5 | 200.704 | 24,51 | [21,60, 26,71] | 25,45 | 0 % | 100 % | 0 % |
 
-Manzanas por semilla: A2C 22,3 · 18,7 · 18,0 · 21,9 · 20,5; PPO 25,3 · 27,0 · 18,9 · 27,2 · 24,0. Diferencias (IC 95 % bootstrap): PPO − REINFORCE **+10,5 [+7,3, +13,4]**; A2C − REINFORCE **+6,3 [+4,2, +8,6]**; PPO − A2C +4,2 [+1,0, +7,0]. Curvas (figura `figuras/resultados_finales.png`): PPO pasa de 17 manzanas a 25 000 pasos a 23 a 50 000 y se mantiene entre 23 y 25; A2C sube despacio pero sin parar (11 → 15 → 21 a 125 000 pasos) y luego se estabiliza en ≈ 20. Los dos mueren siempre por «cuerpo», pero mucho más largos: ≈ 27 casillas PPO y ≈ 23 A2C, frente a ≈ 17 REINFORCE.
+Manzanas por semilla: A2C 22,3 · 18,7 · 18,0 · 21,9 · 20,5; PPO 25,3 · 27,0 · 18,9 · 27,2 · 24,0. Diferencias (IC 95 %): PPO − REINFORCE **+10,5 [+7,3, +13,4]**; A2C − REINFORCE **+6,3 [+4,2, +8,6]**; PPO − A2C +4,2 [+1,0, +7,0]. En la figura `figuras/resultados_finales.png`, PPO pasa de 17 manzanas a los 25 000 pasos a 23 a los 50 000, y se mantiene entre 23 y 25. A2C sube despacio pero sin parar (11 → 15 → 21 a los 125 000 pasos) y luego se queda en unas 20. Los dos mueren siempre contra su cuerpo, pero mucho más largos: unas 27 casillas PPO y 23 A2C, frente a 17 REINFORCE.
 
-PPO cae dentro del rango que predijimos (24,5, rango 18–25) y muere a mayor longitud, como esperábamos. **A2C nos ha sorprendido**: predijimos 8–15 y por debajo de REINFORCE, y saca 20,3, con poca varianza entre semillas (IC de anchura 2,9). Esperábamos que actualizar cada 5 pasos con un solo entorno fuera demasiado ruidoso, pero con la señal densa del shaping y una observación compacta, el crítico con bootstrap aprende bien y la actualización frecuente gana. Las diferencias con REINFORCE son claras (IC lejos de 0).
+PPO queda dentro de lo previsto (24,5, previsto 18–25) y muere más largo, como esperábamos. **A2C nos sorprendió**: predijimos 8–15 y por debajo de REINFORCE, y saca 20,3, con semillas muy parecidas (IC de anchura 2,9). Pensábamos que aprender cada 5 pasos con un solo entorno sería demasiado ruidoso, pero con la ayuda por acercarse y una observación pequeña, el crítico aprende bien y aprender a menudo sale ganando. Las diferencias con REINFORCE son claras (los IC están lejos del 0).
 
-**Decisión.** Con el mismo diseño, presupuesto y semillas, los métodos actor-crítico con bootstrap rompen el techo de ≈ 17 casillas de REINFORCE. Los rasgos que en it03 e it06 no servían a REINFORCE («espacio», información del cuerpo) probablemente los aprovechan PPO y A2C: el crítico con bootstrap propaga el valor de no encerrarse varios pasos hacia atrás sin esperar al final de la partida. Lo comentamos en las conclusiones del informe.
+**Decisión.** Con el mismo diseño, pasos y semillas, A2C y PPO superan el límite de unas 17 casillas de REINFORCE. Probablemente aprovechan los datos que a REINFORCE no le servían en it03 e it06 («espacio» e información del cuerpo): su crítico puede aprender que meterse en un hueco cerrado es malo sin esperar al final de la partida. Lo comentamos en las conclusiones del informe.
