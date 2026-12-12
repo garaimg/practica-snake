@@ -26,6 +26,19 @@ Los números salen de `tabla_diario.md`; el detalle de cada iteración (hipótes
 
 ## 3. Proceso: la cadena de iteraciones
 
+Exploración (2 semillas, 100 000 pasos). Cada iteración cambia una sola cosa respecto a su referencia; las de confirmación (it07–it09, 5 semillas) están en §4.
+
+| Iteración | Cambio (respecto a) | Manzanas | IC 95 % | Pared / Cuerpo / Hambre | Decisión |
+|---|---|---|---|---|---|
+| it01_original | punto de partida (obs. original, sparse) | 0,17 | [0,08, 0,25] | 100 / 0 / 0 % | El límite es lo que ve → obs. propia |
+| it02_custom | observación propia (it01) | 10,67 | [3,83, 17,50] | 3 / 78 / 19 % | Se queda |
+| it03_sin_espacio | ablación: sin «espacio» (it02) | 11,66 | [8,72, 14,60] | 0 / 100 / 0 % | Dentro del ruido: se mantiene «espacio» |
+| it04_reward_custom | recompensa por potencial (it02) | 13,77 | [13,33, 14,20] | 0 / 100 / 0 % | Se queda: diseño final |
+| it05_baseline | + baseline (it04) | 12,44 | [12,22, 12,67] | 0 / 100 / 0 % | No sube el techo; se confirma en it08 |
+| it06_cola | + rasgo «cola» (it04) | 12,28 | [11,32, 13,23] | 1 / 99 / 0 % | Se descarta |
+
+![Exploración: manzanas por partida, media de 2 semillas](figuras/exploracion.png)
+
 **it01** (observación original): solo aprende a no girar hacia atrás (de 98 % de muertes por «cuerpo» a 0 %) y muere el 100 % contra la pared; no sigue la manzana (46 % de pasos la acercan, como al azar) → el límite es lo que ve. **it02** (observación propia): 10,7 manzanas, y la causa de fin pasa a ser «cuerpo» (78 %), aunque con mucha varianza entre semillas (una tarda 75 000 pasos en despegar). **it03** (ablación de «espacio», el único rasgo que ve el cuerpo a distancia): no empeora (11,7; dentro del ruido); con 100 000 pasos el agente no lo usa, va derecho a la manzana (> 90 % de pasos la acercan) y muere al medir ≈ 18. Lo mantuvimos, como habíamos dicho en la predicción que haríamos si la diferencia quedaba dentro del ruido. **it04** (recompensa por potencial): despega en < 25 000 pasos en las dos semillas (13–15 manzanas) y termina en 13,8 con un IC estrecho, pero se aplana: alcanza el techo de la estrategia voraz. **it05** (baseline): mismo techo, curva más estable, algo por debajo (12,4). **it06** (añadir la posición de la cola, para atacar las muertes por «cuerpo»): no cambia la longitud al morir (≈ 17–18) y retrasa el despegue (4 entradas más que no sirven para comer); se descarta. Lección de it03 e it06: añadir información sobre el cuerpo no ayuda a REINFORCE, porque solo importa en las partidas largas, cerca del final, y el agente no tiene incentivo para usarla. Diseño final: observación de 18 valores + recompensa por potencial.
 
 ## 4. Resultados (5 semillas, 200 000 pasos)
